@@ -99,8 +99,8 @@ Last inspected commit before this UI implementation: `b91dfb83be4e1731f57c1b364c
 - The current interface pass changes `MainWindow.xaml` and `MainWindow.xaml.cs` to add the three-section navigation and honest placeholder sections. The old `SettingsWindow` form remains in the project but is no longer opened from the compact header; it must be reorganized before being exposed again.
 - Local clipboard capture/history storage and history item actions are not implemented; the panel shows an empty state rather than fabricated entries.
 - Discovery, TLS, pairing, packet transport and clipboard synchronization are not implemented.
-- The expand control is disabled until the ordinary window exists.
-- The current pass has not yet been built or launched on Windows. Do not treat source edits as compile or runtime validation.
+- Expanded mode uses a left-side navigation rail and the same content sections as compact mode. Switching modes preserves the selected section; the compact mode returns to fixed dimensions.
+- The compact/expanded layout changes have not yet been built or launched on Windows. Do not treat source edits as compile or runtime validation.
 
 ## Defaults and limits
 

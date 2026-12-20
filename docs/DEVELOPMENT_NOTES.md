@@ -44,8 +44,8 @@ This specification supersedes the earlier prototype arrangement in which a gear 
 - The Buffer section retains distinct underlined All/Pinned history tabs and separate All/Text/Images filter chips. Both currently change visual selection only; actual filtering awaits local history storage. The scrollable content area fills the available viewport for a centered empty state and is prepared for future history cards.
 - A visible “Очистить” button is present but disabled while there are no history records and no history backend. Do not present it as a working action yet.
 - Devices now has collapsible “Подключённые устройства” and “Доступные устройства” groups with explicit empty states. Counts remain zero placeholders because discovery is not implemented; no fake peers are shown.
-- Settings now has grouped visual sections for app behaviour, appearance, data backup/restore and About. Rows marked “Позже” are informational only; no controls falsely imply that auto-start, theme, startup mode or backup are functional.
-- Per-device cards/details, discovery, pairing and real global-setting services remain unimplemented.
+- Settings now has functional controls for current-user Windows auto-start, System/Light/Dark themes, startup window mode, ZIP backup/restore of settings and local clipboard history, and a working GitHub About link.
+- Per-device cards/details, discovery, pairing and per-device plugin controls remain unimplemented.
 - The empty-history state remains user-facing and contains no development-stage messaging; no fake clipboard entries are generated.
 - Fixed dimensions, drag movement, saved position, close-to-tray behaviour and explicit tray Exit are preserved in the code path.
 

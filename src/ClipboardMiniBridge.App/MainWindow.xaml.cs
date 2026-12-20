@@ -373,7 +373,7 @@ public partial class MainWindow : Window
 
     private void SystemEvents_UserPreferenceChanged(object? sender, Microsoft.Win32.UserPreferenceChangedEventArgs e)
     {
-        if (_settings.ThemeMode == "System" && e.Category == Microsoft.Win32.UserPreferenceCategory.General)
+        if (_settings.ThemeMode == "System")
         {
             Dispatcher.Invoke(ApplyTheme);
         }
@@ -384,7 +384,16 @@ public partial class MainWindow : Window
         _isInitializingSettings = true;
         try
         {
-            var actualAutoStart = AutoStartService.IsEnabled();
+            bool actualAutoStart;
+            try
+            {
+                actualAutoStart = AutoStartService.IsEnabled();
+            }
+            catch
+            {
+                actualAutoStart = _settings.AutoStartEnabled;
+            }
+
             _settings.AutoStartEnabled = actualAutoStart;
             AutoStartCheckBox.IsChecked = actualAutoStart;
             StartupModeComboBox.SelectedIndex = _settings.StartExpanded ? 1 : 0;

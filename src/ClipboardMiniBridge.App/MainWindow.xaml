@@ -37,6 +37,35 @@
                 </Setter.Value>
             </Setter>
         </Style>
+        <Style x:Key="HistoryTabButton" TargetType="Button">
+            <Setter Property="Padding" Value="8,7,8,9"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="#667085"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0,0,0,2"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontWeight" Value="Normal"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Opacity" Value="0.82"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.45"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
         <Style x:Key="RoundIconButton" TargetType="Button">
             <Setter Property="Width" Value="32"/>
             <Setter Property="Height" Value="32"/>
@@ -130,11 +159,12 @@
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                            <Button x:Name="AllItemsTab" Content="Все" Style="{StaticResource PillButton}"
-                                    Background="#E8EEFF" Foreground="#2457C5" Margin="0,0,6,0"
-                                    Click="AllItemsTab_Click"/>
+                            <Button x:Name="AllItemsTab" Content="Все" Style="{StaticResource HistoryTabButton}"
+                                    Foreground="#2457C5" BorderBrush="#2457C5" FontWeight="SemiBold"
+                                    Margin="0,0,12,0" Click="AllItemsTab_Click"/>
                             <Button x:Name="PinnedItemsTab" Content="Закреплённые"
-                                    Style="{StaticResource PillButton}" Click="PinnedItemsTab_Click"/>
+                                    Style="{StaticResource HistoryTabButton}"
+                                    Click="PinnedItemsTab_Click"/>
                         </StackPanel>
                         <Button x:Name="ClearHistoryButton" Grid.Column="1" Content="Очистить"
                                 Style="{StaticResource PillButton}" Padding="10,7"

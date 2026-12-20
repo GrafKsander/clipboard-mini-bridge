@@ -32,17 +32,32 @@ Last updated: 2026-12-20
 - Image size limit applies to outgoing images, both automatic and manual, not incoming images. Enforce the Android receiver's protocol limit as well.
 - Current UI prototype edits the default settings profile because device discovery/pairing is not implemented. Once devices exist, use stable KDE Connect device IDs as settings keys.
 
+## Mini-window UX decisions (2026-12-20)
+
+- The compact clipboard panel is the primary window shown at startup.
+- The mini-window has no minimize button. Its close (×) action hides it to the system tray; the process remains running.
+- The tray menu provides reopening the clipboard panel and an explicit Exit action. Only Exit terminates the app.
+- The mini-window can be dragged by its header. Its last position is stored in the portable settings file and restored on the next launch.
+- The mini-window shows the agreed local-history navigation: “Все” / “Закреплённые”, then “Все” / “Текст” / “Изображения”.
+- The overflow menu is reserved for “Очистить буфер обмена”; clearing must require confirmation and warn that the whole local history, including pinned entries, will be affected.
+- Incoming items are to be stored in local history; clicking an entry applies it to the Windows clipboard. Manual sending of the current clipboard is a separate per-device action. No “Принять буфер” button.
+- Exact history count and retention defaults have not yet been agreed. Do not invent them.
+- The settings gear opens the existing settings form as a separate window; device name and plugin defaults are not part of the compact clipboard panel.
+
 ## Current repository implementation
 
 Repository: `GrafKsander/clipboard-mini-bridge`
 Working branch: `main`
 
-- WPF shell targets `net10.0-windows`.
+- WPF shell targets `net10.0-windows` and enables Windows Forms only for the native system-tray icon.
+- The compact clipboard window is now the startup window; it is draggable, has no minimize control, and its close button hides it to the tray.
+- The tray menu can reopen the panel or exit the application. Window position is persisted in `data/settings.json`.
 - Settings are stored beside the executable in `data/settings.json`.
 - `AppSettings` contains default plugin settings and a dictionary keyed by KDE Connect device ID.
-- `MainWindow.xaml` contains expandable text/image plugin sections, main switches and nested options.
-- `MainWindow.xaml.cs` loads/saves the current default settings and validates the image size field.
+- `SettingsWindow.xaml` / `SettingsWindow.xaml.cs` retain the previous device-name and plugin-default settings form.
+- `MainWindow.xaml` / `MainWindow.xaml.cs` implement the compact clipboard panel shell and window-position persistence.
 - The controls currently save local preferences only. They are not connected to network or clipboard event handlers.
+- Local clipboard capture/history storage and history item actions are not implemented yet; the current mini-window intentionally shows an empty-state explanation rather than fabricated entries.
 - Discovery, TLS, pairing, packet transport and clipboard synchronization are not implemented.
 - No successful Windows build or runtime test has been recorded. A GitHub source update is not proof of compilation or runtime correctness.
 

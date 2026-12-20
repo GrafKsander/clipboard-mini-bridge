@@ -233,15 +233,28 @@ public partial class MainWindow : Window
     private void HistoryCard_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
     {
         e.Handled = true;
-        CopyHistoryItem_Click(sender, e);
-    }
-
-    private void CopyHistoryItem_Click(object sender, RoutedEventArgs e)
-    {
-        if (_historyStore is null || _clipboardCapture is null ||
-            (sender as FrameworkElement)?.DataContext is not ClipboardHistoryItemViewModel item)
+        if (sender is not Border card || !TryCopyHistoryItem(card))
         {
             return;
+        }
+
+        var pulse = new DoubleAnimation
+        {
+            From = 1.0,
+            To = 0.72,
+            Duration = TimeSpan.FromMilliseconds(110),
+            AutoReverse = true,
+            FillBehavior = FillBehavior.Stop
+        };
+        card.BeginAnimation(UIElement.OpacityProperty, pulse);
+    }
+
+    private bool TryCopyHistoryItem(FrameworkElement source)
+    {
+        if (_historyStore is null || _clipboardCapture is null ||
+            source.DataContext is not ClipboardHistoryItemViewModel item)
+        {
+            return false;
         }
 
         try
@@ -250,7 +263,7 @@ public partial class MainWindow : Window
                 item.Entry.TextContent is not null)
             {
                 _clipboardCapture.SetText(item.Entry.TextContent);
-                return;
+                return true;
             }
 
             var path = _historyStore.GetImagePath(item.Entry);
@@ -261,19 +274,21 @@ public partial class MainWindow : Window
                     "Clipboard Mini Bridge",
                     MessageBoxButton.OK,
                     MessageBoxImage.Warning);
-                return;
+                return false;
             }
 
             _clipboardCapture.SetImage(File.ReadAllBytes(path));
+            return true;
         }
         catch (Exception exception) when (
             exception is IOException or UnauthorizedAccessException or InvalidOperationException or System.Runtime.InteropServices.ExternalException)
         {
             MessageBox.Show(
-                $"Не удалось скопировать запись в буфер обмена.\n\n{exception.Message}",
+                $"Не удалось скопировать запись в буфер обмена.\\n\\n{exception.Message}",
                 "Clipboard Mini Bridge",
                 MessageBoxButton.OK,
                 MessageBoxImage.Warning);
+            return false;
         }
     }
 

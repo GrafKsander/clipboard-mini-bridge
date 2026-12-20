@@ -4,6 +4,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media;
+using Brush = System.Windows.Media.Brush;
 using System.Windows.Media.Imaging;
 using ClipboardMiniBridge.Models;
 using ClipboardMiniBridge.Services;

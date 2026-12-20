@@ -59,7 +59,8 @@ Working branch: `main`
 - The controls currently save local preferences only. They are not connected to network or clipboard event handlers.
 - Local clipboard capture/history storage and history item actions are not implemented yet; the current mini-window intentionally shows an empty-state explanation rather than fabricated entries.
 - Discovery, TLS, pairing, packet transport and clipboard synchronization are not implemented.
-- No successful Windows build or runtime test has been recorded. A GitHub source update is not proof of compilation or runtime correctness.
+- The original settings-form baseline was successfully published for Windows x64 by Actions at commit `cef225be77a416c747180bc82ac2684fb53b8d1f`.
+- The compact-window/tray changes were committed after that build and have not yet been compiled or launched on Windows. Do not treat the earlier build as validation of the new UI.
 
 ## Defaults and limits
 

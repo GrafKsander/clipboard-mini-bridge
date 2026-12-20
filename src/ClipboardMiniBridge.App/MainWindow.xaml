@@ -77,15 +77,19 @@
         <Border.Effect>
             <DropShadowEffect BlurRadius="22" ShadowDepth="4" Opacity="0.16"/>
         </Border.Effect>
-        <Grid>
+        <Grid x:Name="MainLayoutGrid">
             <Grid.RowDefinitions>
                 <RowDefinition Height="62"/>
                 <RowDefinition Height="*"/>
                 <RowDefinition Height="68"/>
             </Grid.RowDefinitions>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="0"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
 
             <!-- Shared compact-window header -->
-            <Border Grid.Row="0" Background="White" CornerRadius="18,18,0,0"
+            <Border x:Name="HeaderPanel" Grid.Row="0" Grid.ColumnSpan="2" Background="White" CornerRadius="18,18,0,0"
                     MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
                 <Grid Margin="16,0,10,0">
                     <Grid.ColumnDefinitions>
@@ -103,9 +107,8 @@
                         </StackPanel>
                     </StackPanel>
                     <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                        <Button Style="{StaticResource RoundIconButton}" Content="⤢"
-                                ToolTip="Обычное окно появится на следующем этапе"
-                                IsEnabled="False"/>
+                        <Button x:Name="WindowModeButton" Style="{StaticResource RoundIconButton}" Content="⤢"
+                                ToolTip="Открыть обычное окно" Click="WindowModeButton_Click"/>
                         <Button Style="{StaticResource RoundIconButton}" Content="×" FontSize="22"
                                 ToolTip="Скрыть в трей" Click="HideButton_Click"/>
                     </StackPanel>
@@ -113,7 +116,7 @@
             </Border>
 
             <!-- Clipboard section -->
-            <Grid x:Name="BufferSection" Grid.Row="1" Visibility="Visible">
+            <Grid x:Name="BufferSection" Grid.Row="1" Grid.Column="1" Visibility="Visible">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="Auto"/>
@@ -173,7 +176,7 @@
             </Grid>
 
             <!-- Devices section placeholder: discovery and pairing are not implemented yet -->
-            <Grid x:Name="DevicesSection" Grid.Row="1" Visibility="Collapsed" Margin="16,14">
+            <Grid x:Name="DevicesSection" Grid.Row="1" Grid.Column="1" Visibility="Collapsed" Margin="16,14">
                 <Border Background="White" BorderBrush="#E6EAF0" BorderThickness="1" CornerRadius="12" Padding="22">
                     <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
                         <Border Width="54" Height="54" CornerRadius="16" Background="#EEF2F6"
@@ -191,7 +194,7 @@
             </Grid>
 
             <!-- Global settings section placeholder -->
-            <Grid x:Name="SettingsSection" Grid.Row="1" Visibility="Collapsed" Margin="16,14">
+            <Grid x:Name="SettingsSection" Grid.Row="1" Grid.Column="1" Visibility="Collapsed" Margin="16,14">
                 <Border Background="White" BorderBrush="#E6EAF0" BorderThickness="1" CornerRadius="12" Padding="22">
                     <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
                         <Border Width="54" Height="54" CornerRadius="16" Background="#EEF2F6"
@@ -209,9 +212,9 @@
             </Grid>
 
             <!-- Persistent three-section navigation -->
-            <Border Grid.Row="2" Background="White" CornerRadius="0,0,18,18"
+            <Border x:Name="NavigationPanel" Grid.Row="2" Grid.ColumnSpan="2" Background="White" CornerRadius="0,0,18,18"
                     BorderBrush="#E6EAF0" BorderThickness="0,1,0,0" Padding="12,7">
-                <Grid>
+                <Grid x:Name="NavigationItemsGrid">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="*"/>

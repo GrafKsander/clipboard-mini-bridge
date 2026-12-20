@@ -17,10 +17,10 @@ namespace ClipboardMiniBridge;
 
 public partial class MainWindow : Window
 {
-    private static readonly Brush NavigationSelectedBackground = CreateBrush("#EAF1FF");
-    private static readonly Brush NavigationSelectedForeground = CreateBrush("#2457C5");
-    private static readonly Brush NavigationDefaultBackground = Brushes.Transparent;
-    private static readonly Brush NavigationDefaultForeground = CreateBrush("#667085");
+    private Brush NavigationSelectedBackground => (Brush)FindResource("AccentSurfaceBrush");
+    private Brush NavigationSelectedForeground => (Brush)FindResource("AccentBrush");
+    private Brush NavigationDefaultBackground => Brushes.Transparent;
+    private Brush NavigationDefaultForeground => (Brush)FindResource("SecondaryTextBrush");
 
     private readonly ObservableCollection<ClipboardHistoryItemViewModel> _historyItems = new();
     private AppSettings _settings = new();
@@ -29,12 +29,14 @@ public partial class MainWindow : Window
     private ClipboardContentType? _activeFilter;
     private bool _showPinnedOnly;
     private bool _allowClose;
+    private bool _isInitializingSettings;
 
     public MainWindow()
     {
         InitializeComponent();
         HistoryItemsControl.ItemsSource = _historyItems;
         LoadWindowSettings();
+        InitializeSettingsControls();
 
         try
         {
@@ -327,6 +329,11 @@ public partial class MainWindow : Window
 
         Topmost = _settings.KeepOnTop;
         UpdateTopmostButton();
+        if (_settings.StartExpanded)
+        {
+            SetExpandedMode(true);
+        }
+        ApplyTheme();
 
         if (_settings.WindowLeft is double left && _settings.WindowTop is double top &&
             left >= SystemParameters.VirtualScreenLeft &&
@@ -357,6 +364,274 @@ public partial class MainWindow : Window
         catch
         {
             // The clipboard panel should remain usable if settings storage is unavailable.
+        }
+    }
+
+    private void InitializeSettingsControls()
+    {
+        _isInitializingSettings = true;
+        try
+        {
+            var actualAutoStart = AutoStartService.IsEnabled();
+            _settings.AutoStartEnabled = actualAutoStart;
+            AutoStartCheckBox.IsChecked = actualAutoStart;
+            StartupModeComboBox.SelectedIndex = _settings.StartExpanded ? 1 : 0;
+            ThemeComboBox.SelectedIndex = _settings.ThemeMode switch
+            {
+                "Light" => 1,
+                "Dark" => 2,
+                _ => 0
+            };
+            ApplyTheme();
+        }
+        finally
+        {
+            _isInitializingSettings = false;
+        }
+    }
+
+    private void AutoStartCheckBox_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_isInitializingSettings || AutoStartCheckBox.IsChecked is not bool enabled)
+        {
+            return;
+        }
+
+        try
+        {
+            AutoStartService.SetEnabled(enabled);
+            _settings.AutoStartEnabled = enabled;
+            SaveApplicationSettings();
+        }
+        catch (Exception exception)
+        {
+            _isInitializingSettings = true;
+            AutoStartCheckBox.IsChecked = !enabled;
+            _isInitializingSettings = false;
+            MessageBox.Show(
+                $"Не удалось изменить автозапуск Windows.\\n\\n{exception.Message}",
+                "Clipboard Mini Bridge",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+        }
+    }
+
+    private void StartupModeComboBox_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+    {
+        if (_isInitializingSettings || StartupModeComboBox.SelectedIndex < 0)
+        {
+            return;
+        }
+
+        _settings.StartExpanded = StartupModeComboBox.SelectedIndex == 1;
+        SaveApplicationSettings();
+    }
+
+    private void ThemeComboBox_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+    {
+        if (_isInitializingSettings || ThemeComboBox.SelectedIndex < 0)
+        {
+            return;
+        }
+
+        _settings.ThemeMode = ThemeComboBox.SelectedIndex switch
+        {
+            1 => "Light",
+            2 => "Dark",
+            _ => "System"
+        };
+        ApplyTheme();
+        SaveApplicationSettings();
+    }
+
+    private void ApplyTheme()
+    {
+        var dark = _settings.ThemeMode switch
+        {
+            "Dark" => true,
+            "Light" => false,
+            _ => IsWindowsDarkMode()
+        };
+
+        var palette = dark
+            ? new Dictionary<string, string>
+            {
+                ["AppBackgroundBrush"] = "#111827",
+                ["SurfaceBrush"] = "#1F2937",
+                ["BorderBrush"] = "#374151",
+                ["PrimaryTextBrush"] = "#F9FAFB",
+                ["BodyTextBrush"] = "#E5E7EB",
+                ["SecondaryTextBrush"] = "#CBD5E1",
+                ["MutedTextBrush"] = "#94A3B8",
+                ["AccentSurfaceBrush"] = "#1E3A8A",
+                ["AccentBrush"] = "#BFDBFE",
+                ["AccentStrongBrush"] = "#60A5FA",
+                ["ChipSurfaceBrush"] = "#374151",
+                ["ChipSelectedBrush"] = "#334155",
+                ["DividerBrush"] = "#374151",
+                ["ScrollbarThumbBrush"] = "#64748B",
+                ["ScrollbarHoverBrush"] = "#94A3B8",
+                ["ScrollbarDragBrush"] = "#CBD5E1"
+            }
+            : new Dictionary<string, string>
+            {
+                ["AppBackgroundBrush"] = "#F8FAFC",
+                ["SurfaceBrush"] = "#FFFFFF",
+                ["BorderBrush"] = "#E6EAF0",
+                ["PrimaryTextBrush"] = "#172033",
+                ["BodyTextBrush"] = "#344054",
+                ["SecondaryTextBrush"] = "#667085",
+                ["MutedTextBrush"] = "#98A2B3",
+                ["AccentSurfaceBrush"] = "#EAF1FF",
+                ["AccentBrush"] = "#2457C5",
+                ["AccentStrongBrush"] = "#2563EB",
+                ["ChipSurfaceBrush"] = "#F2F4F7",
+                ["ChipSelectedBrush"] = "#E4E7EC",
+                ["DividerBrush"] = "#EEF0F3",
+                ["ScrollbarThumbBrush"] = "#C7D2E0",
+                ["ScrollbarHoverBrush"] = "#98A9BE",
+                ["ScrollbarDragBrush"] = "#7187A2"
+            };
+
+        foreach (var (key, color) in palette)
+        {
+            Resources[key] = CreateBrush(color);
+        }
+    }
+
+    private static bool IsWindowsDarkMode()
+    {
+        try
+        {
+            using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(
+                @"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize");
+            return key?.GetValue("AppsUseLightTheme") is int value && value == 0;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private void SaveApplicationSettings()
+    {
+        try
+        {
+            SettingsStore.Save(_settings);
+        }
+        catch (Exception exception)
+        {
+            MessageBox.Show(
+                $"Не удалось сохранить настройки приложения.\\n\\n{exception.Message}",
+                "Clipboard Mini Bridge",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+        }
+    }
+
+    private void CreateBackupButton_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new Microsoft.Win32.SaveFileDialog
+        {
+            Title = "Создать резервную копию",
+            Filter = "Резервная копия Clipboard Mini Bridge (*.zip)|*.zip",
+            DefaultExt = ".zip",
+            AddExtension = true,
+            FileName = $"clipboard-mini-bridge-backup-{DateTime.Now:yyyyMMdd-HHmmss}.zip"
+        };
+
+        if (dialog.ShowDialog(this) != true)
+        {
+            return;
+        }
+
+        try
+        {
+            AppBackupService.CreateBackup(dialog.FileName);
+            MessageBox.Show(
+                "Резервная копия настроек и локальной истории успешно создана.",
+                "Clipboard Mini Bridge",
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
+        }
+        catch (Exception exception)
+        {
+            MessageBox.Show(
+                $"Не удалось создать резервную копию.\\n\\n{exception.Message}",
+                "Clipboard Mini Bridge",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+        }
+    }
+
+    private void RestoreBackupButton_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = "Выбрать резервную копию",
+            Filter = "Резервная копия Clipboard Mini Bridge (*.zip)|*.zip",
+            CheckFileExists = true,
+            Multiselect = false
+        };
+
+        if (dialog.ShowDialog(this) != true)
+        {
+            return;
+        }
+
+        var confirmation = MessageBox.Show(
+            "Текущие настройки и локальная история будут заменены данными из выбранной копии. Перед заменой приложение автоматически сохранит текущие данные в отдельный ZIP-файл. Продолжить?",
+            "Восстановление резервной копии",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Warning);
+        if (confirmation != MessageBoxResult.Yes)
+        {
+            return;
+        }
+
+        try
+        {
+            var safetyBackup = AppBackupService.RestoreBackup(dialog.FileName);
+            _settings = SettingsStore.Load();
+            Topmost = _settings.KeepOnTop;
+            UpdateTopmostButton();
+            InitializeSettingsControls();
+            _historyStore = new ClipboardHistoryStore();
+            RefreshHistory();
+
+            MessageBox.Show(
+                $"Данные восстановлены. Предыдущая версия сохранена отдельно:\\n{safetyBackup}",
+                "Clipboard Mini Bridge",
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
+        }
+        catch (Exception exception)
+        {
+            MessageBox.Show(
+                $"Не удалось восстановить резервную копию. Исходные данные по возможности сохранены.\\n\\n{exception.Message}",
+                "Clipboard Mini Bridge",
+                MessageBoxButton.OK,
+                MessageBoxImage.Error);
+        }
+    }
+
+    private void OpenGitHubButton_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+            {
+                FileName = "https://github.com/GrafKsander/clipboard-mini-bridge",
+                UseShellExecute = true
+            });
+        }
+        catch (Exception exception)
+        {
+            MessageBox.Show(
+                $"Не удалось открыть страницу проекта.\\n\\n{exception.Message}",
+                "Clipboard Mini Bridge",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
         }
     }
 
@@ -564,7 +839,7 @@ public partial class MainWindow : Window
         active.FontWeight = FontWeights.SemiBold;
 
         inactive.Background = Brushes.Transparent;
-        inactive.Foreground = CreateBrush("#667085");
+        inactive.Foreground = (Brush)FindResource("SecondaryTextBrush");
         inactive.BorderBrush = Brushes.Transparent;
         inactive.BorderThickness = new Thickness(0, 0, 0, 2);
         inactive.FontWeight = FontWeights.Normal;
@@ -585,7 +860,9 @@ public partial class MainWindow : Window
 
         foreach (var button in new[] { AllFilterButton, TextFilterButton, ImageFilterButton })
         {
-            button.Background = button == active ? CreateBrush("#E4E7EC") : CreateBrush("#F2F4F7");
+            button.Background = button == active
+                ? (Brush)FindResource("ChipSelectedBrush")
+                : (Brush)FindResource("ChipSurfaceBrush");
         }
 
         RefreshHistory();

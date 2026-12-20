@@ -116,22 +116,22 @@
             </Setter>
         </Style>
 
-        <SolidColorBrush x:Key="AppBackgroundBrush" Color="{DynamicResource AppBackgroundBrush}"/>
-        <SolidColorBrush x:Key="SurfaceBrush" Color="{DynamicResource SurfaceBrush}"/>
-        <SolidColorBrush x:Key="BorderBrush" Color="{DynamicResource BorderBrush}"/>
-        <SolidColorBrush x:Key="PrimaryTextBrush" Color="{DynamicResource PrimaryTextBrush}"/>
-        <SolidColorBrush x:Key="BodyTextBrush" Color="{DynamicResource BodyTextBrush}"/>
-        <SolidColorBrush x:Key="SecondaryTextBrush" Color="{DynamicResource SecondaryTextBrush}"/>
-        <SolidColorBrush x:Key="MutedTextBrush" Color="{DynamicResource MutedTextBrush}"/>
-        <SolidColorBrush x:Key="AccentSurfaceBrush" Color="{DynamicResource AccentSurfaceBrush}"/>
-        <SolidColorBrush x:Key="AccentBrush" Color="{DynamicResource AccentBrush}"/>
-        <SolidColorBrush x:Key="AccentStrongBrush" Color="{DynamicResource AccentStrongBrush}"/>
-        <SolidColorBrush x:Key="ChipSurfaceBrush" Color="{DynamicResource ChipSurfaceBrush}"/>
-        <SolidColorBrush x:Key="ChipSelectedBrush" Color="{DynamicResource ChipSelectedBrush}"/>
-        <SolidColorBrush x:Key="DividerBrush" Color="{DynamicResource DividerBrush}"/>
-        <SolidColorBrush x:Key="ScrollbarThumbBrush" Color="{DynamicResource ScrollbarThumbBrush}"/>
-        <SolidColorBrush x:Key="ScrollbarHoverBrush" Color="{DynamicResource ScrollbarHoverBrush}"/>
-        <SolidColorBrush x:Key="ScrollbarDragBrush" Color="{DynamicResource ScrollbarDragBrush}"/>
+        <SolidColorBrush x:Key="AppBackgroundBrush" Color="#F8FAFC"/>
+        <SolidColorBrush x:Key="SurfaceBrush" Color="#FFFFFF"/>
+        <SolidColorBrush x:Key="BorderBrush" Color="#E6EAF0"/>
+        <SolidColorBrush x:Key="PrimaryTextBrush" Color="#172033"/>
+        <SolidColorBrush x:Key="BodyTextBrush" Color="#344054"/>
+        <SolidColorBrush x:Key="SecondaryTextBrush" Color="#667085"/>
+        <SolidColorBrush x:Key="MutedTextBrush" Color="#98A2B3"/>
+        <SolidColorBrush x:Key="AccentSurfaceBrush" Color="#EAF1FF"/>
+        <SolidColorBrush x:Key="AccentBrush" Color="#2457C5"/>
+        <SolidColorBrush x:Key="AccentStrongBrush" Color="#2563EB"/>
+        <SolidColorBrush x:Key="ChipSurfaceBrush" Color="#F2F4F7"/>
+        <SolidColorBrush x:Key="ChipSelectedBrush" Color="#E4E7EC"/>
+        <SolidColorBrush x:Key="DividerBrush" Color="#EEF0F3"/>
+        <SolidColorBrush x:Key="ScrollbarThumbBrush" Color="#C7D2E0"/>
+        <SolidColorBrush x:Key="ScrollbarHoverBrush" Color="#98A9BE"/>
+        <SolidColorBrush x:Key="ScrollbarDragBrush" Color="#7187A2"/>
 
         <Style x:Key="NavigationButton" TargetType="Button">
             <Setter Property="Background" Value="Transparent"/>
@@ -176,7 +176,7 @@
             </Grid.ColumnDefinitions>
 
             <!-- Shared compact-window header -->
-            <Border x:Name="HeaderPanel" Grid.Row="0" Grid.ColumnSpan="2" Background="White" CornerRadius="18,18,0,0"
+            <Border x:Name="HeaderPanel" Grid.Row="0" Grid.ColumnSpan="2" Background="{DynamicResource SurfaceBrush}" CornerRadius="18,18,0,0"
                     MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
                 <Grid Margin="16,0,10,0">
                     <Grid.ColumnDefinitions>
@@ -214,7 +214,7 @@
                     <RowDefinition Height="*"/>
                 </Grid.RowDefinitions>
 
-                <Border Grid.Row="0" Background="White" Padding="16,12,16,10">
+                <Border Grid.Row="0" Background="{DynamicResource SurfaceBrush}" Padding="16,12,16,10">
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*"/>
@@ -258,7 +258,7 @@
                             </ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <Border Background="White" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                                    <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
                                             CornerRadius="12" Padding="11" Margin="0,0,0,8">
                                         <Grid>
                                             <Grid.RowDefinitions>
@@ -320,7 +320,7 @@
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
 
-                        <Border x:Name="EmptyHistoryPanel" Background="White" BorderBrush="{DynamicResource BorderBrush}"
+                        <Border x:Name="EmptyHistoryPanel" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}"
                                 BorderThickness="1" CornerRadius="12">
                             <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center"
                                         Margin="26" MaxWidth="420">
@@ -352,7 +352,7 @@
                                    FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap"
                                    Margin="2,0,0,14"/>
 
-                        <Expander IsExpanded="True" Background="White" BorderBrush="{DynamicResource BorderBrush}"
+                        <Expander IsExpanded="True" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}"
                                   BorderThickness="1" Padding="12" Margin="0,0,0,10">
                             <Expander.Header>
                                 <DockPanel LastChildFill="True">
@@ -372,7 +372,7 @@
                             </StackPanel>
                         </Expander>
 
-                        <Expander IsExpanded="True" Background="White" BorderBrush="{DynamicResource BorderBrush}"
+                        <Expander IsExpanded="True" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}"
                                   BorderThickness="1" Padding="12" Margin="0,0,0,10">
                             <Expander.Header>
                                 <DockPanel LastChildFill="True">
@@ -508,10 +508,10 @@
                         </Border>
                     </StackPanel>
                 </ScrollViewer>
-            </Grid>     </Grid>
+            </Grid>
 
             <!-- Persistent three-section navigation -->
-            <Border x:Name="NavigationPanel" Grid.Row="2" Grid.ColumnSpan="2" Background="White" CornerRadius="0,0,18,18"
+            <Border x:Name="NavigationPanel" Grid.Row="2" Grid.ColumnSpan="2" Background="{DynamicResource SurfaceBrush}" CornerRadius="0,0,18,18"
                     BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Padding="12,7">
                 <Grid x:Name="NavigationItemsGrid">
                     <Grid.ColumnDefinitions>

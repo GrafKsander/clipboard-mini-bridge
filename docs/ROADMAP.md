@@ -56,10 +56,10 @@
 
 Only application-wide preferences belong here; per-device plugin preferences do not.
 
-- [ ] Application-wide auto-start toggle.
-- [ ] Theme selection: automatic, light, dark.
-- [ ] Startup window selection: compact mini-window or ordinary window.
-- [ ] Backup and restore. Define backup scope and safe restore behaviour before implementation; consider settings, history, device identity/certificates and pairing data so restoring does not accidentally overwrite or detach identity.
+- [x] Application-wide auto-start toggle (current-user Windows Run key).
+- [x] Theme selection: automatic (Windows app theme), light, dark.
+- [x] Startup window selection: compact mini-window or ordinary window (applied on next launch).
+- [x] Backup and restore for settings and local clipboard history, including image files. Restore validates the archive and creates a safety backup before replacing data. Future device identity/certificates and pairing data are intentionally excluded until their storage format exists.
 - [ ] About information and a link to the GitHub project.
 
 ## Stage 0.2 — local clipboard history
@@ -116,9 +116,9 @@ Only application-wide preferences belong here; per-device plugin preferences do 
 
 ## Stage 6 — application settings and portable Windows delivery
 
-- [ ] Implement auto-start, theme and startup-window preferences.
-- [ ] Implement safe backup/restore after defining exactly which data is included.
-- [ ] Add About information and the repository link.
+- [x] Implement auto-start, theme and startup-window preferences.
+- [x] Implement safe backup/restore for settings and local history; device identity remains outside the backup scope until implemented.
+- [x] Add About information and the repository link.
 - [ ] Publish a self-contained Windows x64 build.
 - [ ] Verify that settings, history and identity stay beside the executable.
 - [ ] Test upgrade/restart behaviour without losing pairing identity.

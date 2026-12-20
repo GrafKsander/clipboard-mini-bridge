@@ -19,6 +19,7 @@ internal static class AppBackupService
     {
         var dataDirectory = SettingsStore.DataDirectory;
         Directory.CreateDirectory(dataDirectory);
+        SettingsStore.Save(SettingsStore.Load());
 
         using var archive = ZipFile.Open(destinationPath, ZipArchiveMode.Create);
         AddFileIfExists(archive, Path.Combine(dataDirectory, "settings.json"), "settings.json");
@@ -57,7 +58,7 @@ internal static class AppBackupService
         var previousSettings = Path.Combine(stagingDirectory, "previous-settings.json");
         var safetyBackup = Path.Combine(
             AppContext.BaseDirectory,
-            $"backup-before-restore-{DateTime.Now:yyyyMMdd-HHmmss}.zip");
+            $"backup-before-restore-{DateTime.Now:yyyyMMdd-HHmmss}-{Guid.NewGuid():N}.zip");
 
         Directory.CreateDirectory(stagingDirectory);
 

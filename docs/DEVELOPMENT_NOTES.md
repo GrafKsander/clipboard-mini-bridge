@@ -217,3 +217,10 @@ The first rerun used the corrected commit and exposed additional compile-time na
 - Individual history image files must be non-empty and no larger than the local 128 MiB image storage limit.
 - Restore checks that each image record references an included, correctly named image file before replacing current data.
 - ZIP archives contain clipboard contents and may therefore contain sensitive material. Users should store and transfer backup files accordingly.
+
+## Follow-up Windows build failure — auto-start path namespace (2026-12-20)
+
+- The Windows x64 workflow run on commit `2dc05091f041faad934bbb58d577fd97ffde60fb` completed checkout and .NET restore, then failed during C# compilation.
+- All four compiler errors were `CS0103` in `AutoStartService.cs`: `Path` was not found at the path normalization and registry-value construction call sites.
+- Added an explicit `using System.IO;` import to `AutoStartService.cs`, matching the explicit namespace-import approach already used for other framework types in this WPF project.
+- This is a source-level correction only. A new manually triggered Windows x64 workflow run is required to confirm compilation; no Actions run was started as part of this fix.

@@ -13,6 +13,8 @@ public sealed class AppSettings
 
     public double? WindowTop { get; set; }
 
+    public bool KeepOnTop { get; set; }
+
     // Defaults are used until a paired device has its own settings entry.
     public DevicePluginSettings DefaultDeviceSettings { get; set; } = new();
 

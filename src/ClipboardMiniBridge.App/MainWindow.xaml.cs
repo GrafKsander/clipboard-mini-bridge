@@ -313,7 +313,7 @@ public partial class MainWindow : Window
     private static void ShowHistoryStorageError(Exception exception)
     {
         MessageBox.Show(
-            $"Не удалось сохранить изменения истории буфера обмена.\\n\\n{exception.Message}",
+            $"Не удалось сохранить изменения истории буфера обмена.\n\n{exception.Message}",
             "Clipboard Mini Bridge",
             MessageBoxButton.OK,
             MessageBoxImage.Warning);
@@ -430,7 +430,7 @@ public partial class MainWindow : Window
             AutoStartCheckBox.IsChecked = !enabled;
             _isInitializingSettings = false;
             MessageBox.Show(
-                $"Не удалось изменить автозапуск Windows.\\n\\n{exception.Message}",
+                $"Не удалось изменить автозапуск Windows.\n\n{exception.Message}",
                 "Clipboard Mini Bridge",
                 MessageBoxButton.OK,
                 MessageBoxImage.Warning);
@@ -543,7 +543,7 @@ public partial class MainWindow : Window
         catch (Exception exception)
         {
             MessageBox.Show(
-                $"Не удалось сохранить настройки приложения.\\n\\n{exception.Message}",
+                $"Не удалось сохранить настройки приложения.\n\n{exception.Message}",
                 "Clipboard Mini Bridge",
                 MessageBoxButton.OK,
                 MessageBoxImage.Warning);
@@ -578,7 +578,7 @@ public partial class MainWindow : Window
         catch (Exception exception)
         {
             MessageBox.Show(
-                $"Не удалось создать резервную копию.\\n\\n{exception.Message}",
+                $"Не удалось создать резервную копию.\n\n{exception.Message}",
                 "Clipboard Mini Bridge",
                 MessageBoxButton.OK,
                 MessageBoxImage.Warning);
@@ -622,7 +622,7 @@ public partial class MainWindow : Window
             RefreshHistory();
 
             MessageBox.Show(
-                $"Данные восстановлены. Предыдущая версия сохранена отдельно:\\n{safetyBackup}",
+                $"Данные восстановлены. Предыдущая версия сохранена отдельно:\n{safetyBackup}",
                 "Clipboard Mini Bridge",
                 MessageBoxButton.OK,
                 MessageBoxImage.Information);
@@ -630,7 +630,7 @@ public partial class MainWindow : Window
         catch (Exception exception)
         {
             MessageBox.Show(
-                $"Не удалось восстановить резервную копию. Исходные данные по возможности сохранены.\\n\\n{exception.Message}",
+                $"Не удалось восстановить резервную копию. Исходные данные по возможности сохранены.\n\n{exception.Message}",
                 "Clipboard Mini Bridge",
                 MessageBoxButton.OK,
                 MessageBoxImage.Error);
@@ -650,7 +650,7 @@ public partial class MainWindow : Window
         catch (Exception exception)
         {
             MessageBox.Show(
-                $"Не удалось открыть страницу проекта.\\n\\n{exception.Message}",
+                $"Не удалось открыть страницу проекта.\n\n{exception.Message}",
                 "Clipboard Mini Bridge",
                 MessageBoxButton.OK,
                 MessageBoxImage.Warning);

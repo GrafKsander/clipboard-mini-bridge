@@ -440,7 +440,10 @@
                                                    FontSize="10" Foreground="{DynamicResource MutedTextBrush}"/>
                                     </StackPanel>
                                     <ComboBox x:Name="StartupModeComboBox" Grid.Column="1" Width="142" Height="30"
-                                              VerticalAlignment="Center" SelectionChanged="StartupModeComboBox_SelectionChanged">
+                                              VerticalAlignment="Center" Background="{DynamicResource SurfaceBrush}"
+                                              Foreground="{DynamicResource BodyTextBrush}"
+                                              BorderBrush="{DynamicResource BorderBrush}"
+                                              SelectionChanged="StartupModeComboBox_SelectionChanged">
                                         <ComboBoxItem Content="Компактное окно"/>
                                         <ComboBoxItem Content="Большое окно"/>
                                     </ComboBox>
@@ -464,7 +467,10 @@
                                                    FontSize="10" Foreground="{DynamicResource MutedTextBrush}"/>
                                     </StackPanel>
                                     <ComboBox x:Name="ThemeComboBox" Grid.Column="1" Width="142" Height="30"
-                                              VerticalAlignment="Center" SelectionChanged="ThemeComboBox_SelectionChanged">
+                                              VerticalAlignment="Center" Background="{DynamicResource SurfaceBrush}"
+                                              Foreground="{DynamicResource BodyTextBrush}"
+                                              BorderBrush="{DynamicResource BorderBrush}"
+                                              SelectionChanged="ThemeComboBox_SelectionChanged">
                                         <ComboBoxItem Content="Автоматически"/>
                                         <ComboBoxItem Content="Светлая"/>
                                         <ComboBoxItem Content="Тёмная"/>

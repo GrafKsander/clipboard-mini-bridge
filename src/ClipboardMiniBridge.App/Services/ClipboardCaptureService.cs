@@ -144,8 +144,8 @@ internal sealed class ClipboardCaptureService : IDisposable
         ArgumentNullException.ThrowIfNull(text);
         VerifyDispatcher();
 
-        _lastProgrammaticFingerprint = CreateTextFingerprint(text);
         Clipboard.SetText(text, TextDataFormat.UnicodeText);
+        _lastProgrammaticFingerprint = CreateTextFingerprint(text);
     }
 
     public void SetImage(byte[] pngBytes)
@@ -161,8 +161,8 @@ internal sealed class ClipboardCaptureService : IDisposable
         bitmap.EndInit();
         bitmap.Freeze();
 
-        _lastProgrammaticFingerprint = CreateImageFingerprint(EncodePng(bitmap));
         Clipboard.SetImage(bitmap);
+        _lastProgrammaticFingerprint = CreateImageFingerprint(EncodePng(bitmap));
     }
 
     private void VerifyDispatcher()

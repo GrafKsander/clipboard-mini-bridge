@@ -206,8 +206,16 @@ public partial class MainWindow : Window
 
         if (result == MessageBoxResult.Yes)
         {
-            _historyStore.Clear();
-            RefreshHistory();
+            try
+            {
+                _historyStore.Clear();
+                RefreshHistory();
+            }
+            catch (Exception exception) when (
+                exception is IOException or UnauthorizedAccessException)
+            {
+                ShowHistoryStorageError(exception);
+            }
         }
     }
 
@@ -260,8 +268,16 @@ public partial class MainWindow : Window
             return;
         }
 
-        _historyStore.SetPinned(item.Id, !item.Entry.IsPinned);
-        RefreshHistory();
+        try
+        {
+            _historyStore.SetPinned(item.Id, !item.Entry.IsPinned);
+            RefreshHistory();
+        }
+        catch (Exception exception) when (
+            exception is IOException or UnauthorizedAccessException)
+        {
+            ShowHistoryStorageError(exception);
+        }
     }
 
     private void DeleteHistoryItem_Click(object sender, RoutedEventArgs e)
@@ -272,8 +288,25 @@ public partial class MainWindow : Window
             return;
         }
 
-        _historyStore.Delete(item.Id);
-        RefreshHistory();
+        try
+        {
+            _historyStore.Delete(item.Id);
+            RefreshHistory();
+        }
+        catch (Exception exception) when (
+            exception is IOException or UnauthorizedAccessException)
+        {
+            ShowHistoryStorageError(exception);
+        }
+    }
+
+    private static void ShowHistoryStorageError(Exception exception)
+    {
+        MessageBox.Show(
+            $"Не удалось сохранить изменения истории буфера обмена.\\n\\n{exception.Message}",
+            "Clipboard Mini Bridge",
+            MessageBoxButton.OK,
+            MessageBoxImage.Warning);
     }
 
     private void LoadWindowSettings()

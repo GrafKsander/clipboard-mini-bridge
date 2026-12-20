@@ -174,3 +174,13 @@ Do not replace password-manager marker detection with heuristic string/password 
 - Separate source inspection, automated tests, successful compilation and real Windows/Android runtime testing in reports.
 - Never claim Windows behaviour is verified based only on a Linux cross-build.
 - Ask before destructive operations, publishing releases, changing secrets/permissions or triggering costly workflows.
+
+
+## First Windows build failure — 2026-12-20
+
+The first `Windows x64 build` workflow run on commit `f8850c795b561ead6bc81830b80d3624af9a9076` completed checkout, .NET 10 setup and restore, then failed during compilation with:
+
+- `ClipboardHistoryStore.cs`: `Stream` was unresolved because `System.IO` was not imported. Added the explicit `using System.IO;` directive.
+- `MainWindow.xaml.cs`: `Brush` was ambiguous because Windows Forms and WPF namespaces are both enabled by the project. Added an explicit alias to `System.Windows.Media.Brush` so the navigation brush fields unambiguously use WPF.
+
+The workflow definition itself required no change. These source corrections have been committed; a new Windows build is still required to confirm compilation and reveal any subsequent errors. Do not treat the build as successful until the workflow completes and the artifact is uploaded.

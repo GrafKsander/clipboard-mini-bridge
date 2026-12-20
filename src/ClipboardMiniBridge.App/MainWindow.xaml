@@ -75,6 +75,47 @@
             <Setter Property="FontSize" Value="19"/>
             <Setter Property="Cursor" Value="Hand"/>
         </Style>
+        <Style TargetType="{x:Type ScrollBar}">
+            <Setter Property="Width" Value="8"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type ScrollBar}">
+                        <Grid Background="Transparent" Width="8">
+                            <Track x:Name="PART_Track"
+                                   Minimum="{TemplateBinding Minimum}"
+                                   Maximum="{TemplateBinding Maximum}"
+                                   Value="{TemplateBinding Value}"
+                                   ViewportSize="{TemplateBinding ViewportSize}"
+                                   Orientation="{TemplateBinding Orientation}"
+                                   IsDirectionReversed="True">
+                                <Track.Thumb>
+                                    <Thumb>
+                                        <Thumb.Template>
+                                            <ControlTemplate TargetType="Thumb">
+                                                <Border x:Name="ThumbSurface"
+                                                        Background="#C7D2E0"
+                                                        CornerRadius="4"
+                                                        Margin="1,2"/>
+                                                <ControlTemplate.Triggers>
+                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                        <Setter TargetName="ThumbSurface" Property="Background" Value="#98A9BE"/>
+                                                    </Trigger>
+                                                    <Trigger Property="IsDragging" Value="True">
+                                                        <Setter TargetName="ThumbSurface" Property="Background" Value="#7187A2"/>
+                                                    </Trigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </Thumb.Template>
+                                    </Thumb>
+                                </Track.Thumb>
+                            </Track>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <Style x:Key="NavigationButton" TargetType="Button">
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="Foreground" Value="#667085"/>
@@ -136,6 +177,10 @@
                         </StackPanel>
                     </StackPanel>
                     <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button x:Name="MinimizeButton" Style="{StaticResource RoundIconButton}" Content="—"
+                                Visibility="Collapsed" ToolTip="Свернуть окно" Click="MinimizeButton_Click"/>
+                        <Button x:Name="TopmostButton" Style="{StaticResource RoundIconButton}" Content="📌"
+                                ToolTip="Закрепить поверх остальных окон" Click="TopmostButton_Click"/>
                         <Button x:Name="WindowModeButton" Style="{StaticResource RoundIconButton}" Content="⤢"
                                 ToolTip="Открыть обычное окно" Click="WindowModeButton_Click"/>
                         <Button Style="{StaticResource RoundIconButton}" Content="×" FontSize="22"

@@ -39,11 +39,13 @@ This specification supersedes the earlier prototype arrangement in which a gear 
 ### Current compact UI implementation (first interface pass)
 
 - The old header gear/settings shortcut and the top-level “Отправить сейчас” status row have been removed.
-- The header contains the app title, a disabled expand control reserved for the ordinary-window stage, and the existing hide-to-tray control.
+- The header contains the app title, a working compact/expanded mode toggle, and the existing hide-to-tray control.
 - The persistent bottom navigation switches among Buffer, Devices and Settings sections.
 - The Buffer section retains the All/Pinned tabs and All/Text/Images filter controls. They currently change visual selection only; actual filtering awaits local history storage.
 - A visible “Очистить” button is present but disabled while there are no history records and no history backend. Do not present it as a working action yet.
-- Devices and Settings sections currently show honest placeholder states. Discovery, pairing, device cards, per-device settings and global settings are not implemented in this pass.
+- Devices now has collapsible “Подключённые устройства” and “Доступные устройства” groups with explicit empty states. Counts remain zero placeholders because discovery is not implemented; no fake peers are shown.
+- Settings now has grouped visual sections for app behaviour, appearance, data backup/restore and About. Rows marked “Позже” are informational only; no controls falsely imply that auto-start, theme, startup mode or backup are functional.
+- Per-device cards/details, discovery, pairing and real global-setting services remain unimplemented.
 - The empty-history state remains; no fake clipboard entries are generated.
 - Fixed dimensions, drag movement, saved position, close-to-tray behaviour and explicit tray Exit are preserved in the code path.
 

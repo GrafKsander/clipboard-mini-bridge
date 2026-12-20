@@ -1,3 +1,4 @@
+using System.IO;
 using Microsoft.Win32;
 
 namespace ClipboardMiniBridge.Services;
@@ -41,7 +42,7 @@ internal static class AutoStartService
             throw new InvalidOperationException("The application executable path could not be determined.");
         }
 
-        key.SetValue(ApplicationValueName, $"\"{Path.GetFullPath(executablePath)}\"");
+        key.SetValue(ApplicationValueName, $"\\"{Path.GetFullPath(executablePath)}\\"");
     }
 
     private static string NormalizeCommandPath(string command)

@@ -9,8 +9,8 @@
 - [x] Add the compact window's persistent three-section navigation and section switching.
 - [ ] Complete the compact Clipboard section: clear-history confirmation and history card layout.
 - [x] Add an expanded application layout using the same content sections and navigation state as compact mode.
-- [ ] Implement the Devices section layout: collapsible connected/available groups, device cards and per-device detail view.
-- [ ] Implement the Settings section layout for application-wide options only.
+- [x] Add the Devices section's collapsible connected/available groups and truthful empty states; device cards and per-device detail view still require discovery/pairing.
+- [x] Add the Settings section layout for application-wide options only; controls remain informational until their services are implemented.
 - [ ] Build and launch on Windows to verify compact/expanded switching, resizing, navigation and position persistence.
 
 ## Stage 0.1 — approved interface specification

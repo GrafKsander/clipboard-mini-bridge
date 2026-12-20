@@ -126,9 +126,9 @@ public partial class MainWindow : Window
             MainLayoutGrid.RowDefinitions.Add(new System.Windows.Controls.RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
             MainLayoutGrid.RowDefinitions.Add(new System.Windows.Controls.RowDefinition { Height = new GridLength(0) });
 
-            Grid.SetRow(NavigationPanel, 1);
-            Grid.SetColumn(NavigationPanel, 0);
-            Grid.SetColumnSpan(NavigationPanel, 1);
+            System.Windows.Controls.Grid.SetRow(NavigationPanel, 1);
+            System.Windows.Controls.Grid.SetColumn(NavigationPanel, 0);
+            System.Windows.Controls.Grid.SetColumnSpan(NavigationPanel, 1);
             NavigationPanel.Width = 172;
             NavigationPanel.CornerRadius = new CornerRadius(0, 0, 0, 18);
             NavigationPanel.BorderThickness = new Thickness(0, 0, 1, 0);
@@ -145,8 +145,8 @@ public partial class MainWindow : Window
             var buttons = new[] { BufferNavigationButton, DevicesNavigationButton, SettingsNavigationButton };
             for (var i = 0; i < buttons.Length; i++)
             {
-                Grid.SetRow(buttons[i], i);
-                Grid.SetColumn(buttons[i], 0);
+                System.Windows.Controls.Grid.SetRow(buttons[i], i);
+                System.Windows.Controls.Grid.SetColumn(buttons[i], 0);
                 buttons[i].HorizontalContentAlignment = HorizontalAlignment.Stretch;
                 buttons[i].Margin = new Thickness(0, 0, 0, 8);
                 buttons[i].Padding = new Thickness(12, 12, 12, 12);
@@ -171,9 +171,9 @@ public partial class MainWindow : Window
             MainLayoutGrid.RowDefinitions.Add(new System.Windows.Controls.RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
             MainLayoutGrid.RowDefinitions.Add(new System.Windows.Controls.RowDefinition { Height = new GridLength(68) });
 
-            Grid.SetRow(NavigationPanel, 2);
-            Grid.SetColumn(NavigationPanel, 0);
-            Grid.SetColumnSpan(NavigationPanel, 2);
+            System.Windows.Controls.Grid.SetRow(NavigationPanel, 2);
+            System.Windows.Controls.Grid.SetColumn(NavigationPanel, 0);
+            System.Windows.Controls.Grid.SetColumnSpan(NavigationPanel, 2);
             NavigationPanel.ClearValue(FrameworkElement.WidthProperty);
             NavigationPanel.CornerRadius = new CornerRadius(0, 0, 18, 18);
             NavigationPanel.BorderThickness = new Thickness(0, 1, 0, 0);
@@ -189,8 +189,8 @@ public partial class MainWindow : Window
             var buttons = new[] { BufferNavigationButton, DevicesNavigationButton, SettingsNavigationButton };
             for (var i = 0; i < buttons.Length; i++)
             {
-                Grid.SetRow(buttons[i], 0);
-                Grid.SetColumn(buttons[i], i);
+                System.Windows.Controls.Grid.SetRow(buttons[i], 0);
+                System.Windows.Controls.Grid.SetColumn(buttons[i], i);
                 buttons[i].HorizontalContentAlignment = HorizontalAlignment.Center;
                 buttons[i].Margin = new Thickness(0);
                 buttons[i].Padding = new Thickness(4, 5, 4, 5);

@@ -15,6 +15,13 @@ public sealed class AppSettings
 
     public bool KeepOnTop { get; set; }
 
+    public bool AutoStartEnabled { get; set; }
+
+    public bool StartExpanded { get; set; }
+
+    // Supported values: System, Light, Dark.
+    public string ThemeMode { get; set; } = "System";
+
     // Defaults are used until a paired device has its own settings entry.
     public DevicePluginSettings DefaultDeviceSettings { get; set; } = new();
 
@@ -52,6 +59,8 @@ public sealed class AppSettings
         {
             DeviceName = "Clipboard Mini Bridge";
         }
+
+        ThemeMode = ThemeMode is "Light" or "Dark" ? ThemeMode : "System";
 
         DefaultDeviceSettings ??= new DevicePluginSettings();
         DefaultDeviceSettings.Normalize();

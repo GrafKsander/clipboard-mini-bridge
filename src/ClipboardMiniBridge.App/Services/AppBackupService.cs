@@ -21,10 +21,11 @@ internal static class AppBackupService
         Directory.CreateDirectory(dataDirectory);
         SettingsStore.Save(SettingsStore.Load());
 
-        using var archive = ZipFile.Open(destinationPath, ZipArchiveMode.Create);
-        AddFileIfExists(archive, Path.Combine(dataDirectory, "settings.json"), "settings.json");
-
+        var settingsPath = Path.Combine(dataDirectory, "settings.json");
+        long totalSize = new FileInfo(settingsPath).Length;
         var historyDirectory = Path.Combine(dataDirectory, "history");
+        var files = new List<(string Path, string EntryName)>();
+
         if (Directory.Exists(historyDirectory))
         {
             foreach (var file in Directory.EnumerateFiles(historyDirectory, "*", SearchOption.AllDirectories))
@@ -33,9 +34,22 @@ internal static class AppBackupService
                     .Replace(Path.DirectorySeparatorChar, '/');
                 if (IsAllowedEntry(relative))
                 {
-                    archive.CreateEntryFromFile(file, relative, CompressionLevel.Optimal);
+                    totalSize += new FileInfo(file).Length;
+                    files.Add((file, relative));
                 }
             }
+        }
+
+        if (totalSize > MaximumBackupSize)
+        {
+            throw new InvalidDataException("Application data exceeds the 4 GiB backup safety limit.");
+        }
+
+        using var archive = ZipFile.Open(destinationPath, ZipArchiveMode.Create);
+        archive.CreateEntryFromFile(settingsPath, "settings.json", CompressionLevel.Optimal);
+        foreach (var (file, entryName) in files)
+        {
+            archive.CreateEntryFromFile(file, entryName, CompressionLevel.Optimal);
         }
 
         if (archive.Entries.Count == 0)
@@ -158,6 +172,12 @@ internal static class AppBackupService
                 throw new InvalidDataException("The backup exceeds the 4 GiB safety limit.");
             }
 
+            if (normalizedName.StartsWith("history/images/", StringComparison.OrdinalIgnoreCase) &&
+                entry.Length is <= 0 or > ClipboardHistoryStore.MaximumImageSizeBytes)
+            {
+                throw new InvalidDataException("A backup image is empty or exceeds the 128 MiB image limit.");
+            }
+
             var destination = Path.GetFullPath(Path.Combine(
                 stagingDirectory,
                 normalizedName.Replace('/', Path.DirectorySeparatorChar)));
@@ -189,6 +209,33 @@ internal static class AppBackupService
             if (document.RootElement.ValueKind != JsonValueKind.Array)
             {
                 throw new InvalidDataException("The clipboard history metadata has an invalid format.");
+            }
+
+            foreach (var item in document.RootElement.EnumerateArray())
+            {
+                if (item.ValueKind != JsonValueKind.Object ||
+                    !item.TryGetProperty("ContentType", out var contentType) ||
+                    contentType.ValueKind != JsonValueKind.String)
+                {
+                    throw new InvalidDataException("The clipboard history contains an invalid record.");
+                }
+
+                if (contentType.GetString() == "Image")
+                {
+                    if (!item.TryGetProperty("ImageFileName", out var imageName) ||
+                        imageName.ValueKind != JsonValueKind.String)
+                    {
+                        throw new InvalidDataException("A history image record has no image file name.");
+                    }
+
+                    var fileName = imageName.GetString()!;
+                    var imageEntry = "history/images/" + fileName;
+                    var imagePath = Path.Combine(stagingDirectory, "history", "images", fileName);
+                    if (!IsAllowedEntry(imageEntry) || !File.Exists(imagePath))
+                    {
+                        throw new InvalidDataException("A history image file is missing or has an invalid name.");
+                    }
+                }
             }
         }
     }

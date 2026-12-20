@@ -39,6 +39,7 @@ internal sealed class ClipboardHistoryStore
     private readonly string _imageDirectory;
     private readonly string _metadataPath;
     private List<ClipboardHistoryEntry> _entries;
+    private bool _metadataContainsInvalidEntries;
 
     public ClipboardHistoryStore()
     {
@@ -48,7 +49,14 @@ internal sealed class ClipboardHistoryStore
 
         Directory.CreateDirectory(_imageDirectory);
         _entries = LoadEntries();
-        CleanupOrphanedFiles();
+        if (_metadataContainsInvalidEntries)
+        {
+            CleanupTemporaryFilesOnly();
+        }
+        else
+        {
+            CleanupOrphanedFiles();
+        }
     }
 
     public IReadOnlyList<ClipboardHistoryEntry> GetAll()
@@ -119,64 +127,64 @@ internal sealed class ClipboardHistoryStore
             throw new InvalidDataException($"Unsupported image MIME type: {mimeType}");
         }
 
-        var id = Guid.NewGuid();
-        var fileName = id.ToString("N") + extension;
-        var temporaryPath = Path.Combine(_imageDirectory, "." + id.ToString("N") + ".tmp");
-        var finalPath = Path.Combine(_imageDirectory, fileName);
-        long totalBytes = 0;
-        string sha256;
-
-        try
+        lock (_gate)
         {
-            using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-            using (var output = new FileStream(
-                temporaryPath,
-                FileMode.CreateNew,
-                FileAccess.Write,
-                FileShare.None,
-                bufferSize: 64 * 1024,
-                FileOptions.SequentialScan))
+            var id = Guid.NewGuid();
+            var fileName = id.ToString("N") + extension;
+            var temporaryPath = Path.Combine(_imageDirectory, "." + id.ToString("N") + ".tmp");
+            var finalPath = Path.Combine(_imageDirectory, fileName);
+            long totalBytes = 0;
+            string sha256;
+
+            try
             {
-                var buffer = new byte[64 * 1024];
-                int read;
-                while ((read = imageStream.Read(buffer, 0, buffer.Length)) > 0)
+                using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+                using (var output = new FileStream(
+                    temporaryPath,
+                    FileMode.CreateNew,
+                    FileAccess.Write,
+                    FileShare.None,
+                    bufferSize: 64 * 1024,
+                    FileOptions.SequentialScan))
                 {
-                    totalBytes += read;
-                    if (totalBytes > MaximumImageSizeBytes)
+                    var buffer = new byte[64 * 1024];
+                    int read;
+                    while ((read = imageStream.Read(buffer, 0, buffer.Length)) > 0)
                     {
-                        throw new InvalidDataException("The image exceeds the 128 MiB storage limit.");
+                        totalBytes += read;
+                        if (totalBytes > MaximumImageSizeBytes)
+                        {
+                            throw new InvalidDataException("The image exceeds the 128 MiB storage limit.");
+                        }
+
+                        hash.AppendData(buffer, 0, read);
+                        output.Write(buffer, 0, read);
                     }
 
-                    hash.AppendData(buffer, 0, read);
-                    output.Write(buffer, 0, read);
+                    output.Flush(flushToDisk: true);
                 }
 
-                output.Flush(flushToDisk: true);
-            }
+                if (totalBytes == 0)
+                {
+                    throw new InvalidDataException("The image payload is empty.");
+                }
 
-            if (totalBytes == 0)
-            {
-                throw new InvalidDataException("The image payload is empty.");
-            }
+                sha256 = Convert.ToHexString(hash.GetHashAndReset()).ToLowerInvariant();
+                File.Move(temporaryPath, finalPath);
 
-            sha256 = Convert.ToHexString(hash.GetHashAndReset()).ToLowerInvariant();
-            File.Move(temporaryPath, finalPath);
+                var entry = new ClipboardHistoryEntry
+                {
+                    Id = id,
+                    ContentType = ClipboardContentType.Image,
+                    ImageFileName = fileName,
+                    MimeType = normalizedMimeType,
+                    SizeBytes = totalBytes,
+                    Sha256 = sha256,
+                    SourceDeviceName = NormalizeOptional(sourceDeviceName),
+                    SourceDeviceId = NormalizeOptional(sourceDeviceId),
+                    CreatedAtUtc = (createdAtUtc ?? DateTimeOffset.UtcNow).ToUniversalTime()
+                };
 
-            var entry = new ClipboardHistoryEntry
-            {
-                Id = id,
-                ContentType = ClipboardContentType.Image,
-                ImageFileName = fileName,
-                MimeType = normalizedMimeType,
-                SizeBytes = totalBytes,
-                Sha256 = sha256,
-                SourceDeviceName = NormalizeOptional(sourceDeviceName),
-                SourceDeviceId = NormalizeOptional(sourceDeviceId),
-                CreatedAtUtc = (createdAtUtc ?? DateTimeOffset.UtcNow).ToUniversalTime()
-            };
-
-            lock (_gate)
-            {
                 _entries.Add(entry);
                 try
                 {
@@ -188,14 +196,14 @@ internal sealed class ClipboardHistoryStore
                     TryDelete(finalPath);
                     throw;
                 }
-            }
 
-            return entry;
-        }
-        catch
-        {
-            TryDelete(temporaryPath);
-            throw;
+                return entry;
+            }
+            catch
+            {
+                TryDelete(temporaryPath);
+                throw;
+            }
         }
     }
 
@@ -273,6 +281,7 @@ internal sealed class ClipboardHistoryStore
                 throw;
             }
 
+            _metadataContainsInvalidEntries = false;
             CleanupOrphanedFiles();
             return previous.Count;
         }
@@ -303,9 +312,22 @@ internal sealed class ClipboardHistoryStore
             var entries = JsonSerializer.Deserialize<List<ClipboardHistoryEntry>>(json, JsonOptions)
                           ?? new List<ClipboardHistoryEntry>();
 
-            // Ignore malformed records without discarding the rest of the history.
-            return entries
-                .Where(IsValidEntry)
+            // Keep valid records available, but avoid orphan cleanup if any metadata
+            // record was rejected: its image file may still be useful for recovery.
+            var validEntries = new List<ClipboardHistoryEntry>();
+            foreach (var entry in entries)
+            {
+                if (IsValidEntry(entry))
+                {
+                    validEntries.Add(entry);
+                }
+                else
+                {
+                    _metadataContainsInvalidEntries = true;
+                }
+            }
+
+            return validEntries
                 .GroupBy(entry => entry.Id)
                 .Select(group => group.First())
                 .ToList();
@@ -332,6 +354,14 @@ internal sealed class ClipboardHistoryStore
         finally
         {
             TryDelete(temporaryPath);
+        }
+    }
+
+    private void CleanupTemporaryFilesOnly()
+    {
+        foreach (var path in Directory.EnumerateFiles(_imageDirectory, ".*.tmp", SearchOption.TopDirectoryOnly))
+        {
+            TryDelete(path);
         }
     }
 

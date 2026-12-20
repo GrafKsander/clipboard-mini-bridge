@@ -5,6 +5,10 @@ using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media;
 using Brush = System.Windows.Media.Brush;
+using Brushes = System.Windows.Media.Brushes;
+using Color = System.Windows.Media.Color;
+using ColorConverter = System.Windows.Media.ColorConverter;
+using MessageBox = System.Windows.MessageBox;
 using System.Windows.Media.Imaging;
 using ClipboardMiniBridge.Models;
 using ClipboardMiniBridge.Services;
@@ -417,7 +421,7 @@ public partial class MainWindow : Window
             {
                 System.Windows.Controls.Grid.SetRow(buttons[i], i);
                 System.Windows.Controls.Grid.SetColumn(buttons[i], 0);
-                buttons[i].HorizontalContentAlignment = HorizontalAlignment.Stretch;
+                buttons[i].HorizontalContentAlignment = System.Windows.HorizontalAlignment.Stretch;
                 buttons[i].Margin = new Thickness(0, 0, 0, 8);
                 buttons[i].Padding = new Thickness(12, 12, 12, 12);
             }
@@ -461,7 +465,7 @@ public partial class MainWindow : Window
             {
                 System.Windows.Controls.Grid.SetRow(buttons[i], 0);
                 System.Windows.Controls.Grid.SetColumn(buttons[i], i);
-                buttons[i].HorizontalContentAlignment = HorizontalAlignment.Center;
+                buttons[i].HorizontalContentAlignment = System.Windows.HorizontalAlignment.Center;
                 buttons[i].Margin = new Thickness(0);
                 buttons[i].Padding = new Thickness(4, 5, 4, 5);
             }

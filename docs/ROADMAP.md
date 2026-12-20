@@ -60,7 +60,7 @@ Only application-wide preferences belong here; per-device plugin preferences do 
 - [x] Theme selection: automatic (Windows app theme), light, dark.
 - [x] Startup window selection: compact mini-window or ordinary window (applied on next launch).
 - [x] Backup and restore for settings and local clipboard history, including image files. Restore validates the archive and creates a safety backup before replacing data. Future device identity/certificates and pairing data are intentionally excluded until their storage format exists.
-- [ ] About information and a link to the GitHub project.
+- [x] About information and a working link to the GitHub project.
 
 ## Stage 0.2 — local clipboard history
 

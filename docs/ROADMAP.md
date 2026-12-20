@@ -62,11 +62,12 @@ Only application-wide preferences belong here; per-device plugin preferences do 
 ## Stage 0.2 — local clipboard history
 
 - [ ] Implement Windows clipboard monitoring for text and supported image formats.
-- [ ] Persist local history and metadata (content type, source device, timestamp, pinned state).
+- [x] Add the local history record model and JSON metadata storage (content type, source device, timestamp, pinned state).
 - [ ] Distinguish local clipboard changes from received peer updates to prevent echo loops and duplicates.
 - [ ] Implement All/Pinned tabs and All/Text/Images filters.
 - [ ] Implement card preview, copy/apply, pin/unpin, individual delete and confirmed clear-all.
-- [ ] Handle image previews, MIME types, size limits, interrupted/invalid data and safe storage cleanup.
+- [x] Add separate image-file storage with streaming writes, MIME validation, the 128 MiB ceiling, SHA-256 metadata and orphan/temp-file cleanup.
+- [ ] Connect image preview loading and clipboard capture; handle interrupted transfers and invalid payloads end to end.
 - [ ] Verify that pinned items and clear-all behaviour match the approved UX.
 
 ## Stage 1 — identity and packet primitives

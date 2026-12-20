@@ -43,23 +43,48 @@
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="Foreground" Value="#667085"/>
             <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="FontSize" Value="17"/>
+            <Setter Property="FontSize" Value="19"/>
             <Setter Property="Cursor" Value="Hand"/>
         </Style>
+        <Style x:Key="NavigationButton" TargetType="Button">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="#667085"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="4,5"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Root" Background="{TemplateBinding Background}" CornerRadius="10" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Root" Property="Background" Value="#F2F4F7"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Root" Property="Opacity" Value="0.45"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </Window.Resources>
-    <Border Background="#F8FAFC" BorderBrush="#DDE3EA" BorderThickness="1" CornerRadius="18" Padding="0">
+
+    <Border Background="#F8FAFC" BorderBrush="#DDE3EA" BorderThickness="1" CornerRadius="18">
         <Border.Effect>
             <DropShadowEffect BlurRadius="22" ShadowDepth="4" Opacity="0.16"/>
         </Border.Effect>
         <Grid>
             <Grid.RowDefinitions>
-                <RowDefinition Height="58"/>
-                <RowDefinition Height="Auto"/>
-                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="62"/>
                 <RowDefinition Height="*"/>
-                <RowDefinition Height="42"/>
+                <RowDefinition Height="68"/>
             </Grid.RowDefinitions>
 
+            <!-- Shared compact-window header -->
             <Border Grid.Row="0" Background="White" CornerRadius="18,18,0,0"
                     MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
                 <Grid Margin="16,0,10,0">
@@ -69,7 +94,8 @@
                     </Grid.ColumnDefinitions>
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                         <Border Width="30" Height="30" CornerRadius="9" Background="#EAF1FF" Margin="0,0,10,0">
-                            <TextBlock Text="▣" Foreground="#2563EB" FontSize="18" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            <TextBlock Text="▣" Foreground="#2563EB" FontSize="18"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <StackPanel VerticalAlignment="Center">
                             <TextBlock Text="Буфер обмена" FontSize="15" FontWeight="SemiBold" Foreground="#172033"/>
@@ -77,68 +103,144 @@
                         </StackPanel>
                     </StackPanel>
                     <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                        <Button Style="{StaticResource RoundIconButton}" Content="⚙" ToolTip="Настройки" Click="SettingsButton_Click"/>
-                        <Button Style="{StaticResource RoundIconButton}" Content="×" FontSize="22" ToolTip="Скрыть в трей" Click="HideButton_Click"/>
+                        <Button Style="{StaticResource RoundIconButton}" Content="⤢"
+                                ToolTip="Обычное окно появится на следующем этапе"
+                                IsEnabled="False"/>
+                        <Button Style="{StaticResource RoundIconButton}" Content="×" FontSize="22"
+                                ToolTip="Скрыть в трей" Click="HideButton_Click"/>
                     </StackPanel>
                 </Grid>
             </Border>
 
-            <Border Grid.Row="1" Background="White" Padding="16,0,16,14">
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="Auto"/>
-                    </Grid.ColumnDefinitions>
-                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <Ellipse Width="8" Height="8" Fill="#98A2B3" Margin="0,0,8,0"/>
-                        <TextBlock Text="Нет подключённых устройств" FontSize="11" Foreground="#667085" VerticalAlignment="Center"/>
-                    </StackPanel>
-                    <Button Grid.Column="1" Content="Отправить сейчас" Style="{StaticResource PillButton}"
-                            IsEnabled="False" ToolTip="Станет доступно после сопряжения устройства"/>
-                </Grid>
-            </Border>
+            <!-- Clipboard section -->
+            <Grid x:Name="BufferSection" Grid.Row="1" Visibility="Visible">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
 
-            <Border Grid.Row="2" Background="#F8FAFC" Padding="16,14,16,10">
-                <StackPanel>
-                    <Grid Margin="0,0,0,12">
+                <Border Grid.Row="0" Background="White" Padding="16,12,16,10">
+                    <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
-                        <StackPanel Orientation="Horizontal">
-                            <Button x:Name="AllItemsTab" Content="Все" Style="{StaticResource PillButton}" Background="#E8EEFF" Foreground="#2457C5" Margin="0,0,6,0" Click="AllItemsTab_Click"/>
-                            <Button x:Name="PinnedItemsTab" Content="Закреплённые" Style="{StaticResource PillButton}" Click="PinnedItemsTab_Click"/>
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button x:Name="AllItemsTab" Content="Все" Style="{StaticResource PillButton}"
+                                    Background="#E8EEFF" Foreground="#2457C5" Margin="0,0,6,0"
+                                    Click="AllItemsTab_Click"/>
+                            <Button x:Name="PinnedItemsTab" Content="Закреплённые"
+                                    Style="{StaticResource PillButton}" Click="PinnedItemsTab_Click"/>
                         </StackPanel>
-                        <Button Grid.Column="1" Content="⋯" Style="{StaticResource RoundIconButton}" FontSize="22"
-                                ToolTip="Действия с буфером" Click="MoreButton_Click"/>
+                        <Button x:Name="ClearHistoryButton" Grid.Column="1" Content="Очистить"
+                                Style="{StaticResource PillButton}" Padding="10,7"
+                                IsEnabled="False"
+                                ToolTip="Очистка станет доступна после появления записей истории"/>
                     </Grid>
-                    <StackPanel Orientation="Horizontal">
-                        <Button x:Name="AllFilterButton" Content="Все" Style="{StaticResource PillButton}" Background="#E4E7EC" Margin="0,0,5,0" Click="AllFilterButton_Click"/>
-                        <Button x:Name="TextFilterButton" Content="Текст" Style="{StaticResource PillButton}" Margin="0,0,5,0" Click="TextFilterButton_Click"/>
-                        <Button x:Name="ImageFilterButton" Content="Изображения" Style="{StaticResource PillButton}" Click="ImageFilterButton_Click"/>
-                    </StackPanel>
-                </StackPanel>
-            </Border>
+                </Border>
 
-            <Grid Grid.Row="3" Margin="16,4,16,12">
-                <Border Background="White" BorderBrush="#E6EAF0" BorderThickness="1" CornerRadius="12">
-                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Margin="26">
-                        <Border Width="54" Height="54" CornerRadius="16" Background="#EEF2F6" HorizontalAlignment="Center" Margin="0,0,0,14">
-                            <TextBlock Text="▤" FontSize="27" Foreground="#667085" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                <Border Grid.Row="1" Background="#F8FAFC" Padding="16,12,16,8">
+                    <StackPanel Orientation="Horizontal">
+                        <Button x:Name="AllFilterButton" Content="Все" Style="{StaticResource PillButton}"
+                                Background="#E4E7EC" Margin="0,0,5,0" Click="AllFilterButton_Click"/>
+                        <Button x:Name="TextFilterButton" Content="Текст" Style="{StaticResource PillButton}"
+                                Margin="0,0,5,0" Click="TextFilterButton_Click"/>
+                        <Button x:Name="ImageFilterButton" Content="Изображения"
+                                Style="{StaticResource PillButton}" Click="ImageFilterButton_Click"/>
+                    </StackPanel>
+                </Border>
+
+                <Grid Grid.Row="2" Margin="16,4,16,12">
+                    <Border Background="White" BorderBrush="#E6EAF0" BorderThickness="1" CornerRadius="12">
+                        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Margin="26">
+                            <Border Width="54" Height="54" CornerRadius="16" Background="#EEF2F6"
+                                    HorizontalAlignment="Center" Margin="0,0,0,14">
+                                <TextBlock Text="▤" FontSize="27" Foreground="#667085"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                            <TextBlock Text="История пока пуста" FontSize="15" FontWeight="SemiBold"
+                                       Foreground="#344054" HorizontalAlignment="Center"/>
+                            <TextBlock Text="Здесь будут появляться скопированные тексты и изображения. История хранится локально на этом компьютере."
+                                       TextWrapping="Wrap" TextAlignment="Center" FontSize="11"
+                                       Foreground="#98A2B3" Margin="0,8,0,0"/>
+                            <TextBlock Text="Сбор истории подключим отдельным этапом."
+                                       FontSize="10" Foreground="#98A2B3"
+                                       HorizontalAlignment="Center" Margin="0,10,0,0"/>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+            </Grid>
+
+            <!-- Devices section placeholder: discovery and pairing are not implemented yet -->
+            <Grid x:Name="DevicesSection" Grid.Row="1" Visibility="Collapsed" Margin="16,14">
+                <Border Background="White" BorderBrush="#E6EAF0" BorderThickness="1" CornerRadius="12" Padding="22">
+                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                        <Border Width="54" Height="54" CornerRadius="16" Background="#EEF2F6"
+                                HorizontalAlignment="Center" Margin="0,0,0,14">
+                            <TextBlock Text="⌁" FontSize="30" Foreground="#667085"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
-                        <TextBlock Text="История пока пуста" FontSize="15" FontWeight="SemiBold" Foreground="#344054" HorizontalAlignment="Center"/>
-                        <TextBlock Text="Здесь будут появляться скопированные тексты и изображения. История будет храниться локально на этом компьютере."
-                                   TextWrapping="Wrap" TextAlignment="Center" FontSize="11" Foreground="#98A2B3" Margin="0,8,0,0"/>
-                        <TextBlock Text="Сбор истории подключим следующим этапом." FontSize="10" Foreground="#98A2B3" HorizontalAlignment="Center" Margin="0,10,0,0"/>
+                        <TextBlock Text="Устройства" FontSize="15" FontWeight="SemiBold"
+                                   Foreground="#344054" HorizontalAlignment="Center"/>
+                        <TextBlock Text="Подключённые и доступные устройства KDE Connect появятся здесь после реализации обнаружения и сопряжения."
+                                   TextWrapping="Wrap" TextAlignment="Center" FontSize="11"
+                                   Foreground="#98A2B3" Margin="0,8,0,0"/>
                     </StackPanel>
                 </Border>
             </Grid>
 
-            <Border Grid.Row="4" Background="White" CornerRadius="0,0,18,18" Padding="16,0">
-                <DockPanel LastChildFill="True">
-                    <TextBlock Text="Синхронизация ещё не подключена" FontSize="10" Foreground="#98A2B3" VerticalAlignment="Center"/>
-                    <TextBlock Text="Локальный режим" FontSize="10" Foreground="#98A2B3" VerticalAlignment="Center" HorizontalAlignment="Right"/>
-                </DockPanel>
+            <!-- Global settings section placeholder -->
+            <Grid x:Name="SettingsSection" Grid.Row="1" Visibility="Collapsed" Margin="16,14">
+                <Border Background="White" BorderBrush="#E6EAF0" BorderThickness="1" CornerRadius="12" Padding="22">
+                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                        <Border Width="54" Height="54" CornerRadius="16" Background="#EEF2F6"
+                                HorizontalAlignment="Center" Margin="0,0,0,14">
+                            <TextBlock Text="⚙" FontSize="27" Foreground="#667085"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <TextBlock Text="Настройки приложения" FontSize="15" FontWeight="SemiBold"
+                                   Foreground="#344054" HorizontalAlignment="Center"/>
+                        <TextBlock Text="Общие параметры приложения будут размещены здесь. Настройки плагинов останутся внутри карточек отдельных устройств."
+                                   TextWrapping="Wrap" TextAlignment="Center" FontSize="11"
+                                   Foreground="#98A2B3" Margin="0,8,0,0"/>
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <!-- Persistent three-section navigation -->
+            <Border Grid.Row="2" Background="White" CornerRadius="0,0,18,18"
+                    BorderBrush="#E6EAF0" BorderThickness="0,1,0,0" Padding="12,7">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+
+                    <Button x:Name="BufferNavigationButton" Grid.Column="0"
+                            Style="{StaticResource NavigationButton}" Background="#EAF1FF"
+                            Foreground="#2457C5" Click="BufferNavigationButton_Click">
+                        <StackPanel HorizontalAlignment="Center">
+                            <TextBlock Text="▤" FontSize="19" HorizontalAlignment="Center"/>
+                            <TextBlock Text="Буфер" FontSize="11" FontWeight="SemiBold"/>
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="DevicesNavigationButton" Grid.Column="1"
+                            Style="{StaticResource NavigationButton}" Click="DevicesNavigationButton_Click">
+                        <StackPanel HorizontalAlignment="Center">
+                            <TextBlock Text="⌁" FontSize="19" HorizontalAlignment="Center"/>
+                            <TextBlock Text="Устройства" FontSize="11"/>
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="SettingsNavigationButton" Grid.Column="2"
+                            Style="{StaticResource NavigationButton}" Click="SettingsNavigationButton_Click">
+                        <StackPanel HorizontalAlignment="Center">
+                            <TextBlock Text="⚙" FontSize="19" HorizontalAlignment="Center"/>
+                            <TextBlock Text="Настройки" FontSize="11"/>
+                        </StackPanel>
+                    </Button>
+                </Grid>
             </Border>
         </Grid>
     </Border>

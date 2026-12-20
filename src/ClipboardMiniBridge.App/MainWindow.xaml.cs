@@ -229,6 +229,12 @@ public partial class MainWindow : Window
         }
     }
 
+    private void HistoryCard_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        e.Handled = true;
+        CopyHistoryItem_Click(sender, e);
+    }
+
     private void CopyHistoryItem_Click(object sender, RoutedEventArgs e)
     {
         if (_historyStore is null || _clipboardCapture is null ||
@@ -272,6 +278,7 @@ public partial class MainWindow : Window
 
     private void PinHistoryItem_Click(object sender, RoutedEventArgs e)
     {
+        e.Handled = true;
         if (_historyStore is null ||
             (sender as FrameworkElement)?.DataContext is not ClipboardHistoryItemViewModel item)
         {
@@ -292,6 +299,7 @@ public partial class MainWindow : Window
 
     private void DeleteHistoryItem_Click(object sender, RoutedEventArgs e)
     {
+        e.Handled = true;
         if (_historyStore is null ||
             (sender as FrameworkElement)?.DataContext is not ClipboardHistoryItemViewModel item)
         {

@@ -368,9 +368,12 @@
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
                                     <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
-                                            CornerRadius="12" Padding="11" Margin="0,0,0,8">
+                                            CornerRadius="12" Padding="11" Margin="0,0,0,8"
+                                            Cursor="Hand" MouseLeftButtonUp="HistoryCard_MouseLeftButtonUp"
+                                            ToolTip="Нажмите, чтобы скопировать запись в буфер обмена Windows">
                                         <Grid>
                                             <Grid.RowDefinitions>
+                                                <RowDefinition Height="Auto"/>
                                                 <RowDefinition Height="Auto"/>
                                                 <RowDefinition Height="Auto"/>
                                                 <RowDefinition Height="Auto"/>
@@ -411,18 +414,33 @@
                                                        Margin="0,8,8,8"/>
 
                                             <Button Grid.Row="1" Grid.Column="1" Grid.RowSpan="2"
-                                                    Width="32" Height="32" Content="▢"
+                                                    Width="32" Height="32" Content="×"
                                                     HorizontalAlignment="Right" VerticalAlignment="Center"
-                                                    Background="{DynamicResource ChipSurfaceBrush}" BorderThickness="0"
-                                                    Foreground="{DynamicResource BodyTextBrush}" FontSize="17" Cursor="Hand"
-                                                    ToolTip="Скопировать в буфер Windows"
-                                                    Click="CopyHistoryItem_Click"/>
+                                                    Background="Transparent" BorderThickness="0"
+                                                    Foreground="{DynamicResource SecondaryTextBrush}" FontSize="23"
+                                                    Padding="0" Cursor="Hand"
+                                                    ToolTip="Закрепить запись"
+                                                    Click="PinHistoryItem_Click">
+                                                <Button.Style>
+                                                    <Style TargetType="Button">
+                                                        <Setter Property="Content" Value="☆"/>
+                                                        <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/>
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding Entry.IsPinned}" Value="True">
+                                                                <Setter Property="Content" Value="★"/>
+                                                                <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Button.Style>
+                                            </Button>
 
-                                            <Button Grid.Row="2" Grid.Column="0" Content="{Binding PinButtonText}"
-                                                    HorizontalAlignment="Right" Background="Transparent"
-                                                    BorderThickness="0" Foreground="{DynamicResource SecondaryTextBrush}"
-                                                    FontSize="10" Padding="5,3" Cursor="Hand"
-                                                    Click="PinHistoryItem_Click"/>
+                                            <Border Grid.Row="3" Grid.ColumnSpan="2" Height="1"
+                                                    Background="{DynamicResource DividerBrush}" Margin="0,8,0,6"/>
+                                            <TextBlock Grid.Row="3" Grid.ColumnSpan="2" Text="Копировать"
+                                                       FontSize="10" Foreground="{DynamicResource SecondaryTextBrush}"
+                                                       HorizontalAlignment="Center" VerticalAlignment="Bottom"
+                                                       IsHitTestVisible="False"/>
                                         </Grid>
                                     </Border>
                                 </DataTemplate>
@@ -543,12 +561,13 @@
                                         <ColumnDefinition Width="*"/>
                                         <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
-                                    <StackPanel>
+                                    <StackPanel MaxWidth="190">
                                         <TextBlock Text="Режим запуска" FontSize="12" Foreground="{DynamicResource BodyTextBrush}"/>
                                         <TextBlock Text="Какое окно показывать после запуска приложения"
-                                                   FontSize="10" Foreground="{DynamicResource MutedTextBrush}"/>
+                                                   FontSize="10" Foreground="{DynamicResource MutedTextBrush}"
+                                                   TextWrapping="Wrap"/>
                                     </StackPanel>
-                                    <ComboBox x:Name="StartupModeComboBox" Grid.Column="1" Width="142" Height="30"
+                                    <ComboBox x:Name="StartupModeComboBox" Grid.Column="1" Width="122" Height="30"
                                               Style="{StaticResource MaterialComboBox}"
                                               VerticalAlignment="Center" Background="{DynamicResource SurfaceBrush}"
                                               Foreground="{DynamicResource BodyTextBrush}"
@@ -571,10 +590,11 @@
                                         <ColumnDefinition Width="*"/>
                                         <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
-                                    <StackPanel>
+                                    <StackPanel MaxWidth="190">
                                         <TextBlock Text="Тема оформления" FontSize="12" Foreground="{DynamicResource BodyTextBrush}"/>
                                         <TextBlock Text="Автоматически по Windows, светлая или тёмная"
-                                                   FontSize="10" Foreground="{DynamicResource MutedTextBrush}"/>
+                                                   FontSize="10" Foreground="{DynamicResource MutedTextBrush}"
+                                                   TextWrapping="Wrap"/>
                                     </StackPanel>
                                     <ComboBox x:Name="ThemeComboBox" Grid.Column="1" Width="142" Height="30"
                                               Style="{StaticResource MaterialComboBox}"

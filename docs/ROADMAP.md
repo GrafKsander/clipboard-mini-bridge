@@ -57,7 +57,7 @@
 ## Scope exclusions for the first release
 
 - No relay dependency.
-- No clipboard history.
+- Clipboard history is local only; no cross-device shared history.
 - No remote Android plugin configuration.
 - No replacement for the full KDE Connect desktop application.
 - No unrelated KDE Connect plugins.

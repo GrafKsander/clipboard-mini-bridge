@@ -46,6 +46,7 @@ public partial class MainWindow : Window
             _clipboardCapture.ClipboardChanged += OnClipboardChanged;
             Loaded += MainWindow_Loaded;
             Closed += MainWindow_Closed;
+            Microsoft.Win32.SystemEvents.UserPreferenceChanged += SystemEvents_UserPreferenceChanged;
         }
         catch (Exception exception)
         {
@@ -82,6 +83,8 @@ public partial class MainWindow : Window
 
     private void MainWindow_Closed(object? sender, EventArgs e)
     {
+        Microsoft.Win32.SystemEvents.UserPreferenceChanged -= SystemEvents_UserPreferenceChanged;
+
         if (_clipboardCapture is not null)
         {
             _clipboardCapture.ClipboardChanged -= OnClipboardChanged;
@@ -365,6 +368,14 @@ public partial class MainWindow : Window
         catch
         {
             // The clipboard panel should remain usable if settings storage is unavailable.
+        }
+    }
+
+    private void SystemEvents_UserPreferenceChanged(object? sender, Microsoft.Win32.UserPreferenceChangedEventArgs e)
+    {
+        if (_settings.ThemeMode == "System" && e.Category == Microsoft.Win32.UserPreferenceCategory.General)
+        {
+            Dispatcher.Invoke(ApplyTheme);
         }
     }
 

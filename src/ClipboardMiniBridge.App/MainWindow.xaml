@@ -154,25 +154,30 @@
                     </StackPanel>
                 </Border>
 
-                <Grid Grid.Row="2" Margin="16,4,16,12">
-                    <Border Background="White" BorderBrush="#E6EAF0" BorderThickness="1" CornerRadius="12">
-                        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Margin="26">
-                            <Border Width="54" Height="54" CornerRadius="16" Background="#EEF2F6"
-                                    HorizontalAlignment="Center" Margin="0,0,0,14">
-                                <TextBlock Text="▤" FontSize="27" Foreground="#667085"
-                                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                            </Border>
-                            <TextBlock Text="История пока пуста" FontSize="15" FontWeight="SemiBold"
-                                       Foreground="#344054" HorizontalAlignment="Center"/>
-                            <TextBlock Text="Здесь будут появляться скопированные тексты и изображения. История хранится локально на этом компьютере."
-                                       TextWrapping="Wrap" TextAlignment="Center" FontSize="11"
-                                       Foreground="#98A2B3" Margin="0,8,0,0"/>
-                            <TextBlock Text="Сбор истории подключим отдельным этапом."
-                                       FontSize="10" Foreground="#98A2B3"
-                                       HorizontalAlignment="Center" Margin="0,10,0,0"/>
-                        </StackPanel>
-                    </Border>
-                </Grid>
+                <ScrollViewer Grid.Row="2" Margin="16,4,16,12"
+                              VerticalScrollBarVisibility="Auto"
+                              HorizontalScrollBarVisibility="Disabled">
+                    <Grid MinHeight="260">
+                        <Border Background="White" BorderBrush="#E6EAF0" BorderThickness="1" CornerRadius="12">
+                            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center"
+                                        Margin="26" MaxWidth="420">
+                                <Border Width="54" Height="54" CornerRadius="16" Background="#EEF2F6"
+                                        HorizontalAlignment="Center" Margin="0,0,0,14">
+                                    <TextBlock Text="▤" FontSize="27" Foreground="#667085"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                                <TextBlock Text="История пока пуста" FontSize="15" FontWeight="SemiBold"
+                                           Foreground="#344054" HorizontalAlignment="Center"/>
+                                <TextBlock Text="Здесь будут появляться скопированные тексты и изображения. История хранится локально на этом компьютере."
+                                           TextWrapping="Wrap" TextAlignment="Center" FontSize="11"
+                                           Foreground="#98A2B3" Margin="0,8,0,0"/>
+                                <TextBlock Text="Сбор истории подключим отдельным этапом."
+                                           FontSize="10" Foreground="#98A2B3"
+                                           HorizontalAlignment="Center" Margin="0,10,0,0"/>
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+                </ScrollViewer>
             </Grid>
 
             <!-- Devices section: real discovery and pairing will populate these empty groups -->

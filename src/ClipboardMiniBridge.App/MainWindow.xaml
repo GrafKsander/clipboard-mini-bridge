@@ -367,13 +367,12 @@
                             </ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                                    <Border x:Name="HistoryCardRoot" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
                                             CornerRadius="12" Padding="11" Margin="0,0,0,8"
                                             Cursor="Hand" MouseLeftButtonUp="HistoryCard_MouseLeftButtonUp"
                                             ToolTip="Нажмите, чтобы скопировать запись в буфер обмена Windows">
                                         <Grid>
                                             <Grid.RowDefinitions>
-                                                <RowDefinition Height="Auto"/>
                                                 <RowDefinition Height="Auto"/>
                                                 <RowDefinition Height="Auto"/>
                                                 <RowDefinition Height="Auto"/>
@@ -435,12 +434,11 @@
                                                 </Button.Style>
                                             </Button>
 
-                                            <Border Grid.Row="3" Grid.ColumnSpan="2" Height="1"
-                                                    Background="{DynamicResource DividerBrush}" Margin="0,8,0,6"/>
-                                            <TextBlock Grid.Row="3" Grid.ColumnSpan="2" Text="Копировать"
-                                                       FontSize="10" Foreground="{DynamicResource SecondaryTextBrush}"
-                                                       HorizontalAlignment="Center" VerticalAlignment="Bottom"
-                                                       IsHitTestVisible="False"/>
+                                            <TextBlock Grid.Row="2" Grid.ColumnSpan="2" Text="Копировать"
+                                                       FontSize="11" FontWeight="SemiBold"
+                                                       Foreground="{DynamicResource AccentBrush}"
+                                                       HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                       Margin="0,6,0,0" IsHitTestVisible="False"/>
                                         </Grid>
                                     </Border>
                                 </DataTemplate>

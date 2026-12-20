@@ -96,6 +96,115 @@ public partial class MainWindow : Window
         Hide();
     }
 
+    private void WindowModeButton_Click(object sender, RoutedEventArgs e)
+    {
+        SetExpandedMode(Width < 700);
+    }
+
+    private void SetExpandedMode(bool expanded)
+    {
+        var area = SystemParameters.WorkArea;
+        var centerX = Left + Width / 2;
+        var centerY = Top + Height / 2;
+
+        MainLayoutGrid.ColumnDefinitions.Clear();
+        MainLayoutGrid.RowDefinitions.Clear();
+
+        if (expanded)
+        {
+            Width = 980;
+            Height = 700;
+            MinWidth = 820;
+            MinHeight = 600;
+            MaxWidth = double.PositiveInfinity;
+            MaxHeight = double.PositiveInfinity;
+            ResizeMode = ResizeMode.CanResize;
+
+            MainLayoutGrid.ColumnDefinitions.Add(new System.Windows.Controls.ColumnDefinition { Width = new GridLength(172) });
+            MainLayoutGrid.ColumnDefinitions.Add(new System.Windows.Controls.ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            MainLayoutGrid.RowDefinitions.Add(new System.Windows.Controls.RowDefinition { Height = new GridLength(62) });
+            MainLayoutGrid.RowDefinitions.Add(new System.Windows.Controls.RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+            MainLayoutGrid.RowDefinitions.Add(new System.Windows.Controls.RowDefinition { Height = new GridLength(0) });
+
+            Grid.SetRow(NavigationPanel, 1);
+            Grid.SetColumn(NavigationPanel, 0);
+            Grid.SetColumnSpan(NavigationPanel, 1);
+            NavigationPanel.Width = 172;
+            NavigationPanel.CornerRadius = new CornerRadius(0, 0, 0, 18);
+            NavigationPanel.BorderThickness = new Thickness(0, 0, 1, 0);
+            NavigationPanel.Padding = new Thickness(10, 14, 10, 14);
+
+            NavigationItemsGrid.ColumnDefinitions.Clear();
+            NavigationItemsGrid.RowDefinitions.Clear();
+            NavigationItemsGrid.ColumnDefinitions.Add(new System.Windows.Controls.ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            for (var i = 0; i < 3; i++)
+            {
+                NavigationItemsGrid.RowDefinitions.Add(new System.Windows.Controls.RowDefinition { Height = GridLength.Auto });
+            }
+
+            var buttons = new[] { BufferNavigationButton, DevicesNavigationButton, SettingsNavigationButton };
+            for (var i = 0; i < buttons.Length; i++)
+            {
+                Grid.SetRow(buttons[i], i);
+                Grid.SetColumn(buttons[i], 0);
+                buttons[i].HorizontalContentAlignment = HorizontalAlignment.Stretch;
+                buttons[i].Margin = new Thickness(0, 0, 0, 8);
+                buttons[i].Padding = new Thickness(12, 12, 12, 12);
+            }
+
+            WindowModeButton.Content = "⤡";
+            WindowModeButton.ToolTip = "Вернуться в компактное окно";
+        }
+        else
+        {
+            Width = 390;
+            Height = 590;
+            MinWidth = 390;
+            MinHeight = 590;
+            MaxWidth = 390;
+            MaxHeight = 590;
+            ResizeMode = ResizeMode.NoResize;
+
+            MainLayoutGrid.ColumnDefinitions.Add(new System.Windows.Controls.ColumnDefinition { Width = new GridLength(0) });
+            MainLayoutGrid.ColumnDefinitions.Add(new System.Windows.Controls.ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            MainLayoutGrid.RowDefinitions.Add(new System.Windows.Controls.RowDefinition { Height = new GridLength(62) });
+            MainLayoutGrid.RowDefinitions.Add(new System.Windows.Controls.RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+            MainLayoutGrid.RowDefinitions.Add(new System.Windows.Controls.RowDefinition { Height = new GridLength(68) });
+
+            Grid.SetRow(NavigationPanel, 2);
+            Grid.SetColumn(NavigationPanel, 0);
+            Grid.SetColumnSpan(NavigationPanel, 2);
+            NavigationPanel.ClearValue(FrameworkElement.WidthProperty);
+            NavigationPanel.CornerRadius = new CornerRadius(0, 0, 18, 18);
+            NavigationPanel.BorderThickness = new Thickness(0, 1, 0, 0);
+            NavigationPanel.Padding = new Thickness(12, 7, 12, 7);
+
+            NavigationItemsGrid.ColumnDefinitions.Clear();
+            NavigationItemsGrid.RowDefinitions.Clear();
+            for (var i = 0; i < 3; i++)
+            {
+                NavigationItemsGrid.ColumnDefinitions.Add(new System.Windows.Controls.ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            }
+
+            var buttons = new[] { BufferNavigationButton, DevicesNavigationButton, SettingsNavigationButton };
+            for (var i = 0; i < buttons.Length; i++)
+            {
+                Grid.SetRow(buttons[i], 0);
+                Grid.SetColumn(buttons[i], i);
+                buttons[i].HorizontalContentAlignment = HorizontalAlignment.Center;
+                buttons[i].Margin = new Thickness(0);
+                buttons[i].Padding = new Thickness(4, 5, 4, 5);
+            }
+
+            WindowModeButton.Content = "⤢";
+            WindowModeButton.ToolTip = "Открыть обычное окно";
+        }
+
+        Left = Math.Max(area.Left, Math.Min(centerX - Width / 2, area.Right - Width));
+        Top = Math.Max(area.Top, Math.Min(centerY - Height / 2, area.Bottom - Height));
+        SaveWindowSettings();
+    }
+
     private void BufferNavigationButton_Click(object sender, RoutedEventArgs e) =>
         ShowSection(BufferSection);
 

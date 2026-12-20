@@ -248,10 +248,17 @@ public partial class MainWindow : Window
         System.Windows.Controls.Button active,
         System.Windows.Controls.Button inactive)
     {
-        active.Background = CreateBrush("#E8EEFF");
+        active.Background = Brushes.Transparent;
         active.Foreground = NavigationSelectedForeground;
-        inactive.Background = CreateBrush("#F2F4F7");
-        inactive.Foreground = CreateBrush("#344054");
+        active.BorderBrush = NavigationSelectedForeground;
+        active.BorderThickness = new Thickness(0, 0, 0, 2);
+        active.FontWeight = FontWeights.SemiBold;
+
+        inactive.Background = Brushes.Transparent;
+        inactive.Foreground = CreateBrush("#667085");
+        inactive.BorderBrush = Brushes.Transparent;
+        inactive.BorderThickness = new Thickness(0, 0, 0, 2);
+        inactive.FontWeight = FontWeights.Normal;
     }
 
     private void AllFilterButton_Click(object sender, RoutedEventArgs e) =>

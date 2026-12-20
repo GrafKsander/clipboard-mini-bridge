@@ -197,3 +197,15 @@ The first rerun used the corrected commit and exposed additional compile-time na
 - Added a pin/topmost toggle to the shared header, available in both compact and expanded modes. The selected state is persisted in `data/settings.json` and restored on startup.
 - Added a narrow rounded WPF scrollbar template for the application's vertical scroll areas, with hover and drag feedback.
 - These changes are source-level only until a fresh Windows build and runtime check. Verify topmost behaviour across both window modes, persistence after restart, minimizing/restoring from the taskbar, and scrollbar dragging/wheel scrolling.
+
+
+## Global application settings implementation (2026-12-20)
+
+- Connected the auto-start checkbox to the current user's Windows Run registry key. No administrator rights or machine-wide registry changes are used. The UI reads the actual registration state on startup.
+- Added theme modes: System reads the Windows AppsUseLightTheme preference when the app starts or the selection changes; Light and Dark apply explicit palettes. Shared WPF brushes are dynamic resources so the existing interface, navigation, cards and scrollbar update together.
+- Added startup window preference. It is saved immediately and applied on the next application launch; changing it does not unexpectedly resize the currently open window.
+- Added ZIP backup/restore for settings.json and the complete local history directory (metadata and image files). The archive is restricted to known data paths, validates settings/history metadata, rejects duplicate/unsupported paths and enforces a 4 GiB expanded-size ceiling.
+- Before restore, the current settings and history are backed up to a separate ZIP beside the executable. Restore replaces only settings and history, leaving unrelated/future data such as device identity untouched.
+- Added a working GitHub project link in About.
+- Device certificates and pairing identity are not included because the device identity/pairing subsystem has not yet been implemented.
+- These are source changes only. Build and Windows runtime checks are required for registry permissions, theme rendering, startup mode, backup creation, restore validation, and rollback behaviour.

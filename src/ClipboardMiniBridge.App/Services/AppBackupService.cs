@@ -173,7 +173,7 @@ internal static class AppBackupService
             }
 
             if (normalizedName.StartsWith("history/images/", StringComparison.OrdinalIgnoreCase) &&
-                entry.Length <= 0 || entry.Length > ClipboardHistoryStore.MaximumImageSizeBytes)
+                (entry.Length <= 0 || entry.Length > ClipboardHistoryStore.MaximumImageSizeBytes))
             {
                 throw new InvalidDataException("A backup image is empty or exceeds the 128 MiB image limit.");
             }

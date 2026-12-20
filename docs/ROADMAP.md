@@ -8,17 +8,17 @@
 - [x] Record Android-side protocol facts before implementing networking.
 - [x] Add the compact window's persistent three-section navigation and section switching.
 - [ ] Complete the compact Clipboard section: clear-history confirmation and history card layout.
-- [ ] Add the ordinary (expanded) application window and navigation between compact and ordinary modes.
+- [x] Add an expanded application layout using the same content sections and navigation state as compact mode.
 - [ ] Implement the Devices section layout: collapsible connected/available groups, device cards and per-device detail view.
 - [ ] Implement the Settings section layout for application-wide options only.
-- [ ] Build and launch on Windows after the revised shell is implemented.
+- [ ] Build and launch on Windows to verify compact/expanded switching, resizing, navigation and position persistence.
 
 ## Stage 0.1 — approved interface specification
 
 ### Compact window: Clipboard section
 
 - [x] Keep the compact window fixed-size and draggable; do not add user resizing.
-- [ ] Header: “Буфер обмена” and small app name on the left; expand-to-ordinary-window and hide-to-tray controls on the right. The expand control is currently present but disabled until the ordinary window is implemented.
+- [x] Header: “Буфер обмена” and small app name on the left; toggle between compact and expanded layouts, plus hide-to-tray on the right.
 - [ ] Keep “Все” and “Закреплённые” history tabs and provide a visible “Очистить” action. The tabs are currently visual controls; clear remains disabled until local history exists.
 - [ ] “Очистить” clears the entire local history only after a confirmation prompt. Warn that pinned entries are also cleared.
 - [ ] Keep filters “Все”, “Текст”, “Изображения”. “Все” displays text and image records; the other filters restrict the list to the chosen content type. The current controls update selection styling only.
@@ -33,7 +33,7 @@
 
 - [x] Add persistent bottom navigation with exactly three sections: “Буфер”, “Устройства”, “Настройки”.
 - [x] The selected section replaces the main content area while retaining the shared application frame.
-- [ ] Complete the ordinary window with the same logical sections in an expanded layout.
+- [x] Provide the same logical sections in expanded mode with a left-side navigation rail.
 
 ### Devices section
 

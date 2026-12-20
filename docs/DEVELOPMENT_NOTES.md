@@ -84,7 +84,7 @@ Only application-wide preferences belong here; per-device plugin preferences do 
 - Auto-start toggle.
 - Theme: automatic, light, dark.
 - Startup window mode: compact mini-window or ordinary window.
-- Backup and restore. Define backup scope and safe restore behaviour before implementation; consider settings, history, device identity/certificates and pairing data so restoring does not accidentally overwrite or detach identity.
+- Backup and restore currently cover settings and local clipboard history (metadata plus image files). Device identity/certificates and pairing data are deliberately excluded until that subsystem exists.
 - About information and a link to the GitHub project.
 
 ## Current implementation status
@@ -98,11 +98,11 @@ Last inspected commit before this UI implementation: `b91dfb83be4e1731f57c1b364c
 - The tray menu can reopen the panel or exit the application. Window position is persisted in `data/settings.json`.
 - Settings are stored beside the executable in `data/settings.json`.
 - `AppSettings` contains default plugin settings and a dictionary keyed by KDE Connect device ID.
-- The current interface pass changes `MainWindow.xaml` and `MainWindow.xaml.cs` to add the three-section navigation and honest placeholder sections. The old `SettingsWindow` form remains in the project but is no longer opened from the compact header; it must be reorganized before being exposed again.
+- The shared `MainWindow` hosts all three sections. Global application settings are now functional in that shared UI; the older `SettingsWindow` form remains unused and must not be reopened as a separate settings surface.
 - Local Windows clipboard capture and local history UI are implemented in source: a native clipboard-change listener feeds the history store, and the Buffer section renders persisted entries with filters, pin/delete/copy and confirmed clear-all. Windows runtime validation is still pending.
 - Discovery, TLS, pairing, packet transport and clipboard synchronization are not implemented.
 - Expanded mode uses a left-side navigation rail and the same content sections as compact mode. Switching modes preserves the selected section; the compact mode returns to fixed dimensions.
-- The latest Buffer scroll-area and Devices/Settings layout changes have not yet been built or launched on Windows. Do not treat source edits as compile or runtime validation.
+- The user has verified the Buffer section and window controls on Windows. The current global Settings implementation is source-only until the next Windows build and runtime test; device discovery and pairing remain unimplemented.
 
 ## Defaults and limits
 
@@ -162,7 +162,7 @@ In particular, inspect:
 - Android image plugin sender and receiver, including MIME, payload transfer, hash, limits and duplicate handling;
 - KDE Connect plugin loading/packet dispatch to understand what disabling a plugin means for incoming packets and manual actions;
 - Windows clipboard APIs for reliable text/image capture, source tracking and applying received/history items;
-- Windows startup registration and theme integration before implementing the global settings.
+- Re-check Windows startup registration and theme integration if those services are modified.
 
 Do not replace password-manager marker detection with heuristic string/password guessing. Match the actual KDE Connect PC implementation.
 

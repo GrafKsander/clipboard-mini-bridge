@@ -26,18 +26,30 @@ This specification supersedes the earlier prototype arrangement in which a gear 
 - Header left: “Буфер обмена” with the application name in smaller text below.
 - Header right: a control to open/switch to the ordinary (expanded) application window, and a close control that hides the app to the system tray.
 - Closing the compact window must not terminate the process. The tray provides reopen and explicit Exit.
-- The expand control is not a settings shortcut.
+- The expand control is present in the current compact UI but disabled until the ordinary window is implemented.
 
 ### Bottom navigation
 
 - The compact interface has three persistent bottom navigation sections: “Буфер”, “Устройства”, “Настройки”.
 - The selected section replaces the main content area while retaining the shared application frame.
 - “Буфер” is the default content shown in the compact window.
+- Section switching is implemented locally; no network or clipboard backend is implied by the navigation.
 - The ordinary window should expose the same logical sections in an expanded layout; navigation and state should not diverge between modes.
+
+### Current compact UI implementation (first interface pass)
+
+- The old header gear/settings shortcut and the top-level “Отправить сейчас” status row have been removed.
+- The header contains the app title, a disabled expand control reserved for the ordinary-window stage, and the existing hide-to-tray control.
+- The persistent bottom navigation switches among Buffer, Devices and Settings sections.
+- The Buffer section retains the All/Pinned tabs and All/Text/Images filter controls. They currently change visual selection only; actual filtering awaits local history storage.
+- A visible “Очистить” button is present but disabled while there are no history records and no history backend. Do not present it as a working action yet.
+- Devices and Settings sections currently show honest placeholder states. Discovery, pairing, device cards, per-device settings and global settings are not implemented in this pass.
+- The empty-history state remains; no fake clipboard entries are generated.
+- Fixed dimensions, drag movement, saved position, close-to-tray behaviour and explicit tray Exit are preserved in the code path.
 
 ### Clipboard section
 
-- First row: “Все” and “Закреплённые” tabs; a visible “Очистить” button sits on the same row.
+- First row: “Все” and “Закреплённые” tabs; a visible “Очистить” action sits on the same row.
 - “Очистить” clears the entire local clipboard history only after a confirmation prompt. Warn that pinned entries are included.
 - Second row: filters “Все”, “Текст”, “Изображения”. “Все” displays text and image records; the other filters restrict the list to the chosen content type.
 - History appears below the filters as separate compact cards.
@@ -47,7 +59,6 @@ This specification supersedes the earlier prototype arrangement in which a gear 
 - Individual delete removes only that record. Pinning controls inclusion in the Pinned tab.
 - History is local to this Windows installation; it is not shared/cloud history.
 - Exact history count and retention defaults have not been agreed. Do not invent them.
-- The previous three-dot overflow menu is replaced by the visible “Очистить” button.
 
 ### Devices section
 
@@ -56,13 +67,13 @@ This specification supersedes the earlier prototype arrangement in which a gear 
 - Selecting the device name/card opens its details.
 - Device plugin preferences are stored separately per peer, keyed by stable KDE Connect device ID.
 - Device details contain two plugin sections, each expandable like a spoiler:
-  - **Clipboard — text:** main enable checkbox in the plugin header. Expanded options: checkbox for automatically sending clipboard changes from this Windows device; checkbox for allowing password-manager-marked clipboard content to be sent.
+  - **Clipboard — text:** main enable checkbox in the plugin header. Expanded options: checkbox for automatically sending clipboard changes from this Windows device; checkbox for allowing password-manager-marked content to be sent.
   - **Clipboard — images:** main enable checkbox in the plugin header. Expanded options: checkbox for automatically sending image clipboard changes; maximum outgoing image size in MiB.
 - Main plugin switch enables/disables that plugin for the selected peer. Automatic-send checkboxes control automatic sending only; they must not disable the manual send action.
 - Do not add a separate manual-send toggle or invent a special packet. Manual send follows KDE Connect semantics and is per peer.
 - The outgoing image size preference applies to Windows-to-peer sending, both automatic and manual; the Android receiver still enforces its own protocol limit.
 - Password filtering is an outgoing Windows-to-Android concern. Incoming Android content is not filtered by the Windows outgoing-password preference.
-- “Available devices” are discovered but not yet paired; selecting one proceeds through the normal KDE Connect pairing flow. Do not display available devices as connected.
+- “Available devices” are discovered but not yet paired; selecting one proceeds through the normal KDE Connect pairing flow. Do not display available devices as connected peers.
 
 ### Global Settings section
 
@@ -78,23 +89,18 @@ Only application-wide preferences belong here; per-device plugin preferences do 
 
 Repository: `GrafKsander/clipboard-mini-bridge`
 Working branch: `main`
-Last inspected branch head before these documentation commits: `acf55c37c6ffbc90f57234c741a516a5f2b49da9`.
+Last inspected commit before this UI implementation: `b91dfb83be4e1731f57c1b364c1964b568a31e1b`.
 
 - WPF shell targets `net10.0-windows` and enables Windows Forms only for the native system-tray icon.
-- The compact clipboard window is the startup window; it is draggable, fixed-size, and its close button hides it to the tray.
+- The compact window is the startup window, fixed-size and draggable; its close control hides it to the tray.
 - The tray menu can reopen the panel or exit the application. Window position is persisted in `data/settings.json`.
 - Settings are stored beside the executable in `data/settings.json`.
 - `AppSettings` contains default plugin settings and a dictionary keyed by KDE Connect device ID.
-- `SettingsWindow.xaml` / `SettingsWindow.xaml.cs` currently retain the earlier form with device name and default plugin preferences. This is prototype code and must be reorganized to match the approved sections: device name in global Settings; plugin preferences only inside each selected device's details. Do not simply keep the old form behind a header gear button.
-- `MainWindow.xaml` / `MainWindow.xaml.cs` currently implement only the compact clipboard shell, not the approved three-section navigation or the complete card layout. The previous footer status strip is not the required bottom navigation.
-- The current compact header still has a settings gear where the expand-to-ordinary-window control belongs.
-- The current overflow action is an informational placeholder; replace it with the visible confirmed “Очистить” action when local history exists.
-- The controls currently save local preferences only. They are not connected to network or clipboard event handlers.
-- Local clipboard capture/history storage and history item actions are not implemented; the current panel shows an empty-state explanation rather than fabricated entries.
+- The current interface pass changes `MainWindow.xaml` and `MainWindow.xaml.cs` to add the three-section navigation and honest placeholder sections. The old `SettingsWindow` form remains in the project but is no longer opened from the compact header; it must be reorganized before being exposed again.
+- Local clipboard capture/history storage and history item actions are not implemented; the panel shows an empty state rather than fabricated entries.
 - Discovery, TLS, pairing, packet transport and clipboard synchronization are not implemented.
-- The original settings-form baseline was successfully published for Windows x64 by Actions at commit `cef225be77a416c747180bc82ac2684fb53b8d1f`.
-- Compact-window/tray changes were committed after that build and have not yet been compiled or launched on Windows. Do not treat the earlier build as validation of the current UI.
-- The approved UI specification has now been recorded in `docs/ROADMAP.md` and this file. Documentation updates do not mean the UI implementation is complete.
+- The expand control is disabled until the ordinary window exists.
+- The current pass has not yet been built or launched on Windows. Do not treat source edits as compile or runtime validation.
 
 ## Defaults and limits
 

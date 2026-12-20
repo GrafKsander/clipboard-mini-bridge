@@ -9,10 +9,19 @@ The project is independent of KDE Connect for Windows. It is intended to handle 
 **Early UI and settings prototype.** The current application is only a WPF shell:
 
 - editable device display name (limited to 32 characters using the Android-side filtering rules);
-- local text/image synchronization preferences;
+- expandable text and image plugin sections with independent enable switches;
+- text options for automatic sharing and password-manager-marked clipboard content;
+- image option for automatic sharing and an outgoing image size limit (1–128 MiB, default 50 MiB);
+- default plugin settings plus a settings map keyed by KDE Connect device ID, ready for the device list;
 - portable settings stored in a `data` directory beside the executable.
 
-KDE Connect discovery, TLS, pairing, packet transport and clipboard synchronization are **not implemented yet**. The UI does not claim to be connected and the preference switches do not perform synchronization.
+The displayed plugin controls currently save local preferences only. They do not start or stop network or clipboard synchronization. Until device discovery and pairing exist, the window edits the default settings profile; paired devices will have independent settings.
+
+KDE Connect discovery, TLS, pairing, packet transport and clipboard synchronization are **not implemented yet**. Manual clipboard sending is not implemented in this prototype; when added, it will follow KDE Connect's manual-send behavior rather than being controlled by the automatic-sharing options.
+
+## Compatibility references
+
+The text plugin defaults and manual-send separation were checked against the KDE Connect PC fork's `clipboardplugin.cpp` and `kdeconnect_clipboard_config.qml`. The Android fork's image plugin currently accepts image payloads up to 128 MiB and enables the plugin by default. The Mini Client's outgoing image limit is therefore capped at 128 MiB.
 
 ## Technology
 

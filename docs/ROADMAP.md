@@ -10,7 +10,7 @@
 - [x] Complete the compact Clipboard section's local-history layout, confirmed clear action and history cards.
 - [x] Add an expanded application layout using the same content sections and navigation state as compact mode.
 - [x] Add the Devices section's collapsible connected/available groups and truthful empty states; device cards and per-device detail view still require discovery/pairing.
-- [x] Add the Settings section layout for application-wide options only; controls remain informational until their services are implemented.
+- [x] Implement application-wide Settings controls and connect them to persistent preferences, Windows auto-start, theme selection and data backup/restore.
 - [ ] Build and launch on Windows to verify compact/expanded switching, resizing, navigation and position persistence.
 - [x] Add a minimize-to-taskbar control in expanded mode.
 - [x] Add a persistent topmost toggle shared by compact and expanded modes.

@@ -568,6 +568,7 @@ public partial class MainWindow : Window
 
         try
         {
+            SaveWindowSettings();
             AppBackupService.CreateBackup(dialog.FileName);
             MessageBox.Show(
                 "Резервная копия настроек и локальной истории успешно создана.",
@@ -612,6 +613,7 @@ public partial class MainWindow : Window
 
         try
         {
+            SaveWindowSettings();
             var safetyBackup = AppBackupService.RestoreBackup(dialog.FileName);
             _settings = SettingsStore.Load();
             string? startupWarning = null;

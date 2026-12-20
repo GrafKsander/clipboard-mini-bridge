@@ -1,0 +1,264 @@
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Security.Cryptography;
+using System.Text;
+using System.Windows;
+using System.Windows.Interop;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+
+namespace ClipboardMiniBridge.Services;
+
+internal sealed record CapturedClipboardContent(
+    string Fingerprint,
+    string? Text,
+    byte[]? ImagePng);
+
+/// <summary>
+/// Receives native WM_CLIPBOARDUPDATE notifications. It does not poll the clipboard.
+/// All clipboard reads and writes are performed on the WPF dispatcher thread.
+/// </summary>
+internal sealed class ClipboardCaptureService : IDisposable
+{
+    private const int WmClipboardUpdate = 0x031D;
+
+    private readonly Window _window;
+    private readonly Dispatcher _dispatcher;
+    private HwndSource? _source;
+    private bool _started;
+    private bool _disposed;
+    private string? _lastObservedFingerprint;
+    private string? _lastProgrammaticFingerprint;
+
+    public event Action<CapturedClipboardContent>? ClipboardChanged;
+
+    public ClipboardCaptureService(Window window)
+    {
+        _window = window;
+        _dispatcher = window.Dispatcher;
+    }
+
+    public void Start()
+    {
+        if (_disposed || _started)
+        {
+            return;
+        }
+
+        if (!_window.IsLoaded)
+        {
+            _window.Loaded += Window_Loaded;
+            return;
+        }
+
+        AttachListener();
+    }
+
+    private void Window_Loaded(object sender, RoutedEventArgs e)
+    {
+        _window.Loaded -= Window_Loaded;
+        AttachListener();
+    }
+
+    private void AttachListener()
+    {
+        if (_started || _disposed)
+        {
+            return;
+        }
+
+        var handle = new WindowInteropHelper(_window).Handle;
+        _source = HwndSource.FromHwnd(handle);
+        if (_source is null || !AddClipboardFormatListener(handle))
+        {
+            _source = null;
+            return;
+        }
+
+        _source.AddHook(WindowMessageHook);
+        _started = true;
+    }
+
+    private IntPtr WindowMessageHook(
+        IntPtr hwnd,
+        int message,
+        IntPtr wParam,
+        IntPtr lParam,
+        ref bool handled)
+    {
+        if (message == WmClipboardUpdate)
+        {
+            handled = true;
+            _dispatcher.BeginInvoke(DispatcherPriority.Background, CaptureCurrentClipboard);
+        }
+
+        return IntPtr.Zero;
+    }
+
+    private void CaptureCurrentClipboard()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        CapturedClipboardContent? captured;
+        try
+        {
+            captured = TryReadClipboard();
+        }
+        catch (Exception exception) when (
+            exception is ExternalException or InvalidOperationException or InvalidDataException)
+        {
+            // Another process may temporarily own the clipboard, or the image may
+            // exceed the supported storage ceiling. Never block or crash the UI.
+            return;
+        }
+
+        if (captured is null)
+        {
+            _lastObservedFingerprint = null;
+            _lastProgrammaticFingerprint = null;
+            return;
+        }
+
+        if (string.Equals(captured.Fingerprint, _lastObservedFingerprint, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        _lastObservedFingerprint = captured.Fingerprint;
+
+        if (string.Equals(captured.Fingerprint, _lastProgrammaticFingerprint, StringComparison.Ordinal))
+        {
+            _lastProgrammaticFingerprint = null;
+            return;
+        }
+
+        _lastProgrammaticFingerprint = null;
+        ClipboardChanged?.Invoke(captured);
+    }
+
+    public void SetText(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        VerifyDispatcher();
+
+        _lastProgrammaticFingerprint = CreateTextFingerprint(text);
+        Clipboard.SetText(text, TextDataFormat.UnicodeText);
+    }
+
+    public void SetImage(byte[] pngBytes)
+    {
+        ArgumentNullException.ThrowIfNull(pngBytes);
+        VerifyDispatcher();
+
+        using var stream = new MemoryStream(pngBytes, writable: false);
+        var bitmap = new BitmapImage();
+        bitmap.BeginInit();
+        bitmap.CacheOption = BitmapCacheOption.OnLoad;
+        bitmap.StreamSource = stream;
+        bitmap.EndInit();
+        bitmap.Freeze();
+
+        _lastProgrammaticFingerprint = CreateImageFingerprint(EncodePng(bitmap));
+        Clipboard.SetImage(bitmap);
+    }
+
+    private void VerifyDispatcher()
+    {
+        if (!_dispatcher.CheckAccess())
+        {
+            throw new InvalidOperationException("Clipboard access must run on the UI thread.");
+        }
+    }
+
+    private static CapturedClipboardContent? TryReadClipboard()
+    {
+        // Prefer an image if the clipboard data object exposes both an image and
+        // descriptive text; this avoids recording an image's incidental text twice.
+        if (Clipboard.ContainsImage())
+        {
+            var bitmap = Clipboard.GetImage();
+            if (bitmap is not null)
+            {
+                var png = EncodePng(bitmap);
+                if (png.LongLength > ClipboardHistoryStore.MaximumImageSizeBytes)
+                {
+                    throw new InvalidDataException("The clipboard image exceeds the 128 MiB limit.");
+                }
+
+                return new CapturedClipboardContent(
+                    CreateImageFingerprint(png),
+                    null,
+                    png);
+            }
+        }
+
+        if (Clipboard.ContainsText(TextDataFormat.UnicodeText))
+        {
+            var text = Clipboard.GetText(TextDataFormat.UnicodeText);
+            if (!string.IsNullOrEmpty(text))
+            {
+                return new CapturedClipboardContent(
+                    CreateTextFingerprint(text),
+                    text,
+                    null);
+            }
+        }
+
+        return null;
+    }
+
+    private static byte[] EncodePng(BitmapSource bitmap)
+    {
+        var encoder = new PngBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(bitmap));
+        using var stream = new MemoryStream();
+        encoder.Save(stream);
+        return stream.ToArray();
+    }
+
+    private static string CreateTextFingerprint(string text)
+    {
+        var bytes = Encoding.UTF8.GetBytes("text\0" + text);
+        return Convert.ToHexString(SHA256.HashData(bytes));
+    }
+
+    private static string CreateImageFingerprint(byte[] pngBytes)
+    {
+        var prefix = Encoding.UTF8.GetBytes("image\0");
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        hash.AppendData(prefix);
+        hash.AppendData(pngBytes);
+        return Convert.ToHexString(hash.GetHashAndReset());
+    }
+
+    public void Dispose()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
+        _window.Loaded -= Window_Loaded;
+
+        if (_source is not null)
+        {
+            _source.RemoveHook(WindowMessageHook);
+            RemoveClipboardFormatListener(_source.Handle);
+            _source = null;
+        }
+
+        _started = false;
+    }
+
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool AddClipboardFormatListener(IntPtr hwnd);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool RemoveClipboardFormatListener(IntPtr hwnd);
+}

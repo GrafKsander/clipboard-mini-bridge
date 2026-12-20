@@ -1,0 +1,44 @@
+using System.Windows;
+using System.Windows.Media;
+
+namespace ClipboardMiniBridge.Models;
+
+internal sealed class ClipboardHistoryItemViewModel
+{
+    public ClipboardHistoryEntry Entry { get; }
+
+    public Guid Id => Entry.Id;
+
+    public string SourceLabel =>
+        string.IsNullOrWhiteSpace(Entry.SourceDeviceName)
+            ? "Этот компьютер"
+            : Entry.SourceDeviceName;
+
+    public string TimeLabel => Entry.CreatedAtUtc.ToLocalTime().ToString("HH:mm");
+
+    public bool IsImage => Entry.ContentType == ClipboardContentType.Image;
+
+    public string TextPreview =>
+        string.IsNullOrEmpty(Entry.TextContent)
+            ? string.Empty
+            : Entry.TextContent;
+
+    public ImageSource? PreviewImage { get; }
+
+    public Visibility TextVisibility =>
+        !IsImage ? Visibility.Visible : Visibility.Collapsed;
+
+    public Visibility ImageVisibility =>
+        IsImage && PreviewImage is not null ? Visibility.Visible : Visibility.Collapsed;
+
+    public Visibility MissingImageVisibility =>
+        IsImage && PreviewImage is null ? Visibility.Visible : Visibility.Collapsed;
+
+    public string PinButtonText => Entry.IsPinned ? "★ Закреплено" : "☆ Закрепить";
+
+    public ClipboardHistoryItemViewModel(ClipboardHistoryEntry entry, ImageSource? previewImage)
+    {
+        Entry = entry;
+        PreviewImage = previewImage;
+    }
+}

@@ -168,8 +168,8 @@
                         </StackPanel>
                         <Button x:Name="ClearHistoryButton" Grid.Column="1" Content="Очистить"
                                 Style="{StaticResource PillButton}" Padding="10,7"
-                                IsEnabled="False"
-                                ToolTip="Очистка станет доступна после появления записей истории"/>
+                                IsEnabled="False" Click="ClearHistoryButton_Click"
+                                ToolTip="Очистить всю локальную историю, включая закреплённые записи"/>
                     </Grid>
                 </Border>
 
@@ -188,7 +188,78 @@
                               VerticalScrollBarVisibility="Auto"
                               HorizontalScrollBarVisibility="Disabled">
                     <Grid MinHeight="{Binding ViewportHeight, RelativeSource={RelativeSource AncestorType=ScrollViewer}}">
-                        <Border Background="White" BorderBrush="#E6EAF0" BorderThickness="1" CornerRadius="12">
+                        <ItemsControl x:Name="HistoryItemsControl">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <StackPanel/>
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Background="White" BorderBrush="#E6EAF0" BorderThickness="1"
+                                            CornerRadius="12" Padding="11" Margin="0,0,0,8">
+                                        <Grid>
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="Auto"/>
+                                                <RowDefinition Height="Auto"/>
+                                                <RowDefinition Height="Auto"/>
+                                            </Grid.RowDefinitions>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="36"/>
+                                            </Grid.ColumnDefinitions>
+
+                                            <StackPanel Grid.Row="0" Grid.Column="0" Orientation="Horizontal"
+                                                        VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding SourceLabel}" FontSize="10"
+                                                           FontWeight="SemiBold" Foreground="#475467"/>
+                                                <TextBlock Text=" · " FontSize="10" Foreground="#98A2B3"/>
+                                                <TextBlock Text="{Binding TimeLabel}" FontSize="10"
+                                                           Foreground="#98A2B3"/>
+                                            </StackPanel>
+                                            <Button Grid.Row="0" Grid.Column="1" Content="×"
+                                                    Width="28" Height="26" HorizontalAlignment="Right"
+                                                    Background="Transparent" BorderThickness="0"
+                                                    Foreground="#98A2B3" FontSize="17" Cursor="Hand"
+                                                    ToolTip="Удалить эту запись"
+                                                    Click="DeleteHistoryItem_Click"/>
+
+                                            <TextBlock Grid.Row="1" Grid.Column="0" Text="{Binding TextPreview}"
+                                                       Visibility="{Binding TextVisibility}"
+                                                       FontSize="12" Foreground="#344054"
+                                                       TextWrapping="Wrap" TextTrimming="CharacterEllipsis"
+                                                       MaxHeight="66" Margin="0,8,8,8"/>
+                                            <Image Grid.Row="1" Grid.Column="0" Source="{Binding PreviewImage}"
+                                                   Visibility="{Binding ImageVisibility}"
+                                                   MaxWidth="270" MaxHeight="132" Stretch="Uniform"
+                                                   HorizontalAlignment="Left" Margin="0,8,8,8"/>
+                                            <TextBlock Grid.Row="1" Grid.Column="0"
+                                                       Text="Предпросмотр изображения недоступен"
+                                                       Visibility="{Binding MissingImageVisibility}"
+                                                       FontSize="11" Foreground="#98A2B3"
+                                                       Margin="0,8,8,8"/>
+
+                                            <Button Grid.Row="1" Grid.Column="1" Grid.RowSpan="2"
+                                                    Width="32" Height="32" Content="▢"
+                                                    HorizontalAlignment="Right" VerticalAlignment="Center"
+                                                    Background="#F2F4F7" BorderThickness="0"
+                                                    Foreground="#344054" FontSize="17" Cursor="Hand"
+                                                    ToolTip="Скопировать в буфер Windows"
+                                                    Click="CopyHistoryItem_Click"/>
+
+                                            <Button Grid.Row="2" Grid.Column="0" Content="{Binding PinButtonText}"
+                                                    HorizontalAlignment="Right" Background="Transparent"
+                                                    BorderThickness="0" Foreground="#667085"
+                                                    FontSize="10" Padding="5,3" Cursor="Hand"
+                                                    Click="PinHistoryItem_Click"/>
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <Border x:Name="EmptyHistoryPanel" Background="White" BorderBrush="#E6EAF0"
+                                BorderThickness="1" CornerRadius="12">
                             <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center"
                                         Margin="26" MaxWidth="420">
                                 <Border Width="54" Height="54" CornerRadius="16" Background="#EEF2F6"
@@ -196,9 +267,11 @@
                                     <TextBlock Text="▤" FontSize="27" Foreground="#667085"
                                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                 </Border>
-                                <TextBlock Text="История пока пуста" FontSize="15" FontWeight="SemiBold"
+                                <TextBlock x:Name="EmptyHistoryTitle" Text="История пока пуста"
+                                           FontSize="15" FontWeight="SemiBold"
                                            Foreground="#344054" HorizontalAlignment="Center"/>
-                                <TextBlock Text="Здесь будут появляться скопированные тексты и изображения. История хранится локально на этом компьютере."
+                                <TextBlock x:Name="EmptyHistoryDescription"
+                                           Text="Здесь будут появляться скопированные тексты и изображения. История хранится локально на этом компьютере."
                                            TextWrapping="Wrap" TextAlignment="Center" FontSize="11"
                                            Foreground="#98A2B3" Margin="0,8,0,0"/>
                             </StackPanel>

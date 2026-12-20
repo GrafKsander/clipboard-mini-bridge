@@ -1,7 +1,10 @@
+using System.Collections.ObjectModel;
 using System.ComponentModel;
+using System.IO;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using ClipboardMiniBridge.Models;
 using ClipboardMiniBridge.Services;
 
@@ -14,13 +17,38 @@ public partial class MainWindow : Window
     private static readonly Brush NavigationDefaultBackground = Brushes.Transparent;
     private static readonly Brush NavigationDefaultForeground = CreateBrush("#667085");
 
+    private readonly ObservableCollection<ClipboardHistoryItemViewModel> _historyItems = new();
     private AppSettings _settings = new();
+    private ClipboardHistoryStore? _historyStore;
+    private ClipboardCaptureService? _clipboardCapture;
+    private ClipboardContentType? _activeFilter;
+    private bool _showPinnedOnly;
     private bool _allowClose;
 
     public MainWindow()
     {
         InitializeComponent();
+        HistoryItemsControl.ItemsSource = _historyItems;
         LoadWindowSettings();
+
+        try
+        {
+            _historyStore = new ClipboardHistoryStore();
+            RefreshHistory();
+            _clipboardCapture = new ClipboardCaptureService(this);
+            _clipboardCapture.ClipboardChanged += OnClipboardChanged;
+            Loaded += MainWindow_Loaded;
+            Closed += MainWindow_Closed;
+        }
+        catch (Exception exception)
+        {
+            MessageBox.Show(
+                $"Не удалось открыть локальную историю буфера обмена. Исходные данные не были перезаписаны.\n\n{exception.Message}",
+                "Clipboard Mini Bridge",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+        }
+
         LocationChanged += (_, _) =>
         {
             if (WindowState == WindowState.Normal)
@@ -39,6 +67,214 @@ public partial class MainWindow : Window
 
     private static SolidColorBrush CreateBrush(string color) =>
         new((Color)ColorConverter.ConvertFromString(color));
+
+    private void MainWindow_Loaded(object sender, RoutedEventArgs e)
+    {
+        _clipboardCapture?.Start();
+    }
+
+    private void MainWindow_Closed(object? sender, EventArgs e)
+    {
+        if (_clipboardCapture is not null)
+        {
+            _clipboardCapture.ClipboardChanged -= OnClipboardChanged;
+            _clipboardCapture.Dispose();
+            _clipboardCapture = null;
+        }
+    }
+
+    private void OnClipboardChanged(CapturedClipboardContent captured)
+    {
+        if (_historyStore is null)
+        {
+            return;
+        }
+
+        try
+        {
+            if (captured.Text is not null)
+            {
+                _historyStore.AddText(captured.Text, "Этот компьютер");
+            }
+            else if (captured.ImagePng is { Length: > 0 } imageBytes)
+            {
+                using var stream = new MemoryStream(imageBytes, writable: false);
+                _historyStore.AddImage(stream, "image/png", "Этот компьютер");
+            }
+
+            RefreshHistory();
+        }
+        catch (Exception exception) when (
+            exception is IOException or InvalidDataException or UnauthorizedAccessException)
+        {
+            // A failed capture must not prevent subsequent clipboard changes.
+        }
+    }
+
+    private void RefreshHistory()
+    {
+        if (_historyStore is null)
+        {
+            return;
+        }
+
+        var allEntries = _historyStore.GetAll();
+        IEnumerable<ClipboardHistoryEntry> filtered = allEntries;
+
+        if (_showPinnedOnly)
+        {
+            filtered = filtered.Where(entry => entry.IsPinned);
+        }
+
+        if (_activeFilter is ClipboardContentType contentType)
+        {
+            filtered = filtered.Where(entry => entry.ContentType == contentType);
+        }
+
+        var visibleEntries = filtered.ToArray();
+        _historyItems.Clear();
+
+        foreach (var entry in visibleEntries)
+        {
+            _historyItems.Add(new ClipboardHistoryItemViewModel(entry, LoadImagePreview(entry)));
+        }
+
+        ClearHistoryButton.IsEnabled = allEntries.Count > 0;
+        EmptyHistoryPanel.Visibility = visibleEntries.Length == 0
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+
+        if (allEntries.Count == 0)
+        {
+            EmptyHistoryTitle.Text = "История пока пуста";
+            EmptyHistoryDescription.Text =
+                "Здесь будут появляться скопированные тексты и изображения. История хранится локально на этом компьютере.";
+        }
+        else
+        {
+            EmptyHistoryTitle.Text = "Нет записей по выбранным условиям";
+            EmptyHistoryDescription.Text =
+                "Попробуйте переключить вкладку или фильтр, чтобы увидеть другие записи.";
+        }
+    }
+
+    private ImageSource? LoadImagePreview(ClipboardHistoryEntry entry)
+    {
+        if (_historyStore is null || entry.ContentType != ClipboardContentType.Image)
+        {
+            return null;
+        }
+
+        var path = _historyStore.GetImagePath(entry);
+        if (path is null || !File.Exists(path))
+        {
+            return null;
+        }
+
+        try
+        {
+            using var stream = File.OpenRead(path);
+            var image = new BitmapImage();
+            image.BeginInit();
+            image.CacheOption = BitmapCacheOption.OnLoad;
+            image.DecodePixelWidth = 280;
+            image.StreamSource = stream;
+            image.EndInit();
+            image.Freeze();
+            return image;
+        }
+        catch (Exception exception) when (
+            exception is IOException or NotSupportedException or InvalidOperationException)
+        {
+            return null;
+        }
+    }
+
+    private void ClearHistoryButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_historyStore is null || _historyStore.GetAll().Count == 0)
+        {
+            return;
+        }
+
+        var result = MessageBox.Show(
+            "Очистить всю историю буфера обмена? Будут удалены также все закреплённые записи. Это действие нельзя отменить.",
+            "Очистка истории",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Warning,
+            MessageBoxResult.No);
+
+        if (result == MessageBoxResult.Yes)
+        {
+            _historyStore.Clear();
+            RefreshHistory();
+        }
+    }
+
+    private void CopyHistoryItem_Click(object sender, RoutedEventArgs e)
+    {
+        if (_historyStore is null || _clipboardCapture is null ||
+            (sender as FrameworkElement)?.DataContext is not ClipboardHistoryItemViewModel item)
+        {
+            return;
+        }
+
+        try
+        {
+            if (item.Entry.ContentType == ClipboardContentType.Text &&
+                item.Entry.TextContent is not null)
+            {
+                _clipboardCapture.SetText(item.Entry.TextContent);
+                return;
+            }
+
+            var path = _historyStore.GetImagePath(item.Entry);
+            if (path is null || !File.Exists(path))
+            {
+                MessageBox.Show(
+                    "Файл изображения для этой записи не найден.",
+                    "Clipboard Mini Bridge",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+                return;
+            }
+
+            _clipboardCapture.SetImage(File.ReadAllBytes(path));
+        }
+        catch (Exception exception) when (
+            exception is IOException or UnauthorizedAccessException or InvalidOperationException or System.Runtime.InteropServices.ExternalException)
+        {
+            MessageBox.Show(
+                $"Не удалось скопировать запись в буфер обмена.\n\n{exception.Message}",
+                "Clipboard Mini Bridge",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+        }
+    }
+
+    private void PinHistoryItem_Click(object sender, RoutedEventArgs e)
+    {
+        if (_historyStore is null ||
+            (sender as FrameworkElement)?.DataContext is not ClipboardHistoryItemViewModel item)
+        {
+            return;
+        }
+
+        _historyStore.SetPinned(item.Id, !item.Entry.IsPinned);
+        RefreshHistory();
+    }
+
+    private void DeleteHistoryItem_Click(object sender, RoutedEventArgs e)
+    {
+        if (_historyStore is null ||
+            (sender as FrameworkElement)?.DataContext is not ClipboardHistoryItemViewModel item)
+        {
+            return;
+        }
+
+        _historyStore.Delete(item.Id);
+        RefreshHistory();
+    }
 
     private void LoadWindowSettings()
     {
@@ -238,11 +474,19 @@ public partial class MainWindow : Window
         }
     }
 
-    private void AllItemsTab_Click(object sender, RoutedEventArgs e) =>
+    private void AllItemsTab_Click(object sender, RoutedEventArgs e)
+    {
+        _showPinnedOnly = false;
         SetActiveTab(AllItemsTab, PinnedItemsTab);
+        RefreshHistory();
+    }
 
-    private void PinnedItemsTab_Click(object sender, RoutedEventArgs e) =>
+    private void PinnedItemsTab_Click(object sender, RoutedEventArgs e)
+    {
+        _showPinnedOnly = true;
         SetActiveTab(PinnedItemsTab, AllItemsTab);
+        RefreshHistory();
+    }
 
     private static void SetActiveTab(
         System.Windows.Controls.Button active,
@@ -262,20 +506,24 @@ public partial class MainWindow : Window
     }
 
     private void AllFilterButton_Click(object sender, RoutedEventArgs e) =>
-        SetActiveFilter(AllFilterButton);
+        SetActiveFilter(null, AllFilterButton);
 
     private void TextFilterButton_Click(object sender, RoutedEventArgs e) =>
-        SetActiveFilter(TextFilterButton);
+        SetActiveFilter(ClipboardContentType.Text, TextFilterButton);
 
     private void ImageFilterButton_Click(object sender, RoutedEventArgs e) =>
-        SetActiveFilter(ImageFilterButton);
+        SetActiveFilter(ClipboardContentType.Image, ImageFilterButton);
 
-    private void SetActiveFilter(System.Windows.Controls.Button active)
+    private void SetActiveFilter(ClipboardContentType? contentType, System.Windows.Controls.Button active)
     {
+        _activeFilter = contentType;
+
         foreach (var button in new[] { AllFilterButton, TextFilterButton, ImageFilterButton })
         {
             button.Background = button == active ? CreateBrush("#E4E7EC") : CreateBrush("#F2F4F7");
         }
+
+        RefreshHistory();
     }
 
     protected override void OnClosing(CancelEventArgs e)

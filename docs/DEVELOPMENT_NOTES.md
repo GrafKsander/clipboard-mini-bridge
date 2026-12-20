@@ -99,7 +99,7 @@ Last inspected commit before this UI implementation: `b91dfb83be4e1731f57c1b364c
 - Settings are stored beside the executable in `data/settings.json`.
 - `AppSettings` contains default plugin settings and a dictionary keyed by KDE Connect device ID.
 - The current interface pass changes `MainWindow.xaml` and `MainWindow.xaml.cs` to add the three-section navigation and honest placeholder sections. The old `SettingsWindow` form remains in the project but is no longer opened from the compact header; it must be reorganized before being exposed again.
-- Local clipboard capture/history storage and history item actions are not implemented; the panel shows an empty state rather than fabricated entries.
+- Local Windows clipboard capture and local history UI are implemented in source: a native clipboard-change listener feeds the history store, and the Buffer section renders persisted entries with filters, pin/delete/copy and confirmed clear-all. Windows runtime validation is still pending.
 - Discovery, TLS, pairing, packet transport and clipboard synchronization are not implemented.
 - Expanded mode uses a left-side navigation rail and the same content sections as compact mode. Switching modes preserves the selected section; the compact mode returns to fixed dimensions.
 - The latest Buffer scroll-area and Devices/Settings layout changes have not yet been built or launched on Windows. Do not treat source edits as compile or runtime validation.
@@ -133,7 +133,24 @@ Implemented in the current source pass:
 - A malformed JSON metadata file is preserved and reported as invalid rather than silently replaced. Missing image files do not cause unrelated history records to be discarded.
 - No retention period or maximum record count is applied because neither has been approved.
 
-This is storage/model groundwork only. It is not yet connected to Windows clipboard monitoring or the Buffer UI; no history cards are populated, and the Clear button remains non-functional until the UI integration stage. No build or Windows runtime test has been performed for this change.
+## Windows clipboard capture and history UI
+
+Implemented in source:
+
+- `ClipboardCaptureService` registers the WPF window with the Windows clipboard listener API (`AddClipboardFormatListener`) and reacts to `WM_CLIPBOARDUPDATE`; it does not poll the clipboard.
+- Clipboard reads run on the WPF dispatcher. Unicode text is captured as text; image content exposed by the Windows/WPF image clipboard format is encoded to PNG and stored with MIME `image/png`.
+- Images larger than the local 128 MiB ceiling are rejected. The store writes image bytes to a separate file and persists only metadata.
+- A SHA-256 fingerprint suppresses repeated clipboard notifications for unchanged content and suppresses the app's own copy-to-clipboard actions from being re-added as new history entries.
+- The Buffer UI now loads persisted history on startup and renders separate cards with source/time, text or image preview, copy, delete and pin/unpin actions.
+- All/Pinned tabs and All/Text/Images filters now change the actual visible collection. Clear-all prompts for confirmation and explicitly warns that pinned records are included.
+- Copying a text record applies the original full text; copying an image record applies the saved image to the Windows clipboard. The self-write fingerprint prevents immediate echo into history.
+- The clipboard listener is detached when the application window is actually closed. Hiding to tray leaves the listener active, as expected for background capture.
+- The application does not capture the current clipboard merely on startup; it starts recording after subsequent Windows clipboard-change notifications.
+
+This stage is local Windows clipboard history only. It does not yet receive remote KDE Connect packets or distinguish peer-originated updates; those will be integrated with the protocol transport in later stages. No retention period or maximum record count has been introduced.
+
+Source edits have not been compiled or exercised on Windows. The native listener, WPF clipboard formats, preview rendering and clipboard application must be runtime-tested on Windows before being treated as verified behaviour.
+
 
 ## Source verification before implementation
 

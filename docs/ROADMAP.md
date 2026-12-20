@@ -7,7 +7,7 @@
 - [x] Store settings beside the executable for portable use.
 - [x] Record Android-side protocol facts before implementing networking.
 - [x] Add the compact window's persistent three-section navigation and section switching.
-- [ ] Complete the compact Clipboard section: clear-history confirmation and history card layout.
+- [x] Complete the compact Clipboard section's local-history layout, confirmed clear action and history cards.
 - [x] Add an expanded application layout using the same content sections and navigation state as compact mode.
 - [x] Add the Devices section's collapsible connected/available groups and truthful empty states; device cards and per-device detail view still require discovery/pairing.
 - [x] Add the Settings section layout for application-wide options only; controls remain informational until their services are implemented.
@@ -19,13 +19,13 @@
 
 - [x] Keep the compact window fixed-size and draggable; do not add user resizing.
 - [x] Header: “Буфер обмена” and small app name on the left; toggle between compact and expanded layouts, plus hide-to-tray on the right.
-- [x] Add “Все” and “Закреплённые” history tabs and a visible “Очистить” action. The tabs are currently visual controls; clear remains disabled until local history exists.
-- [ ] “Очистить” clears the entire local history only after a confirmation prompt. Warn that pinned entries are also cleared.
-- [ ] Keep filters “Все”, “Текст”, “Изображения”. “Все” displays text and image records; the other filters restrict the list to the chosen content type. The current controls update selection styling only.
-- [ ] Show history as separate compact cards below the filters (the content region is now scrollable and ready for the list).
-- [ ] Each card shows source device name and time, a short text preview or image preview, a copy/apply-to-Windows-clipboard button, an individual delete control, and a pin/unpin control in the lower-right corner.
-- [ ] Image previews must scale/crop within the card's content area without overflowing or covering text/controls.
-- [ ] Copy applies that entry to the local Windows clipboard. Delete removes only that entry. Pinning affects the pinned tab and clear-history confirmation.
+- [x] Add functional “Все” and “Закреплённые” history tabs and a visible “Очистить” action with confirmation; clear includes pinned entries.
+- [x] “Очистить” clears the entire local history only after a confirmation prompt. Warn that pinned entries are also cleared.
+- [x] Keep functional filters “Все”, “Текст”, “Изображения”. “Все” displays text and image records; the other filters restrict the list to the chosen content type.
+- [x] Show saved history as separate compact cards below the filters.
+- [x] Each card shows source and time, a text/image preview, copy/apply-to-Windows-clipboard, individual delete and pin/unpin controls.
+- [x] Image previews scale within the card's content area without overflowing or covering controls.
+- [x] Copy applies that entry to the local Windows clipboard. Delete removes only that entry. Pinning affects the pinned tab and clear-history confirmation.
 - [ ] Keep history local to this Windows installation; do not create shared/cloud history.
 - [ ] History count and retention defaults remain undecided; do not invent them.
 
@@ -61,14 +61,14 @@ Only application-wide preferences belong here; per-device plugin preferences do 
 
 ## Stage 0.2 — local clipboard history
 
-- [ ] Implement Windows clipboard monitoring for text and supported image formats.
+- [x] Implement event-driven Windows clipboard monitoring for Unicode text and images exposed through the Windows/WPF image clipboard format; captured images are normalized to PNG.
 - [x] Add the local history record model and JSON metadata storage (content type, source device, timestamp, pinned state).
 - [ ] Distinguish local clipboard changes from received peer updates to prevent echo loops and duplicates.
-- [ ] Implement All/Pinned tabs and All/Text/Images filters.
-- [ ] Implement card preview, copy/apply, pin/unpin, individual delete and confirmed clear-all.
+- [x] Implement functional All/Pinned tabs and All/Text/Images filters.
+- [x] Implement card preview, copy/apply, pin/unpin, individual delete and confirmed clear-all.
 - [x] Add separate image-file storage with streaming writes, MIME validation, the 128 MiB ceiling, SHA-256 metadata and orphan/temp-file cleanup.
-- [ ] Connect image preview loading and clipboard capture; handle interrupted transfers and invalid payloads end to end.
-- [ ] Verify that pinned items and clear-all behaviour match the approved UX.
+- [x] Connect local image capture and preview loading; reject empty and over-limit clipboard image payloads. Network transfer recovery remains part of the later image protocol stage.
+- [x] Implement pinned filtering and confirmed clear-all including pinned entries; runtime UX verification on Windows remains pending.
 
 ## Stage 1 — identity and packet primitives
 

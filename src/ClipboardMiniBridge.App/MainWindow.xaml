@@ -484,7 +484,7 @@
                             <StackPanel>
                                 <TextBlock Text="Данные приложения" FontSize="13" FontWeight="SemiBold"
                                            Foreground="{DynamicResource BodyTextBrush}" Margin="0,0,0,10"/>
-                                <TextBlock Text="Резервная копия включает настройки и локальную историю буфера обмена, в том числе файлы изображений."
+                                <TextBlock Text="Резервная копия включает настройки и локальную историю, включая изображения. В ней могут быть конфиденциальные данные из буфера обмена — храните ZIP-файл безопасно."
                                            FontSize="10" Foreground="{DynamicResource MutedTextBrush}"
                                            TextWrapping="Wrap" Margin="0,0,0,10"/>
                                 <Button Content="Создать резервную копию" Style="{StaticResource PillButton}"

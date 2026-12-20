@@ -567,7 +567,7 @@
                                                    FontSize="10" Foreground="{DynamicResource MutedTextBrush}"
                                                    TextWrapping="Wrap"/>
                                     </StackPanel>
-                                    <ComboBox x:Name="StartupModeComboBox" Grid.Column="1" Width="122" Height="30"
+                                    <ComboBox x:Name="StartupModeComboBox" Grid.Column="1" Width="136" Height="30"
                                               Style="{StaticResource MaterialComboBox}"
                                               VerticalAlignment="Center" Background="{DynamicResource SurfaceBrush}"
                                               Foreground="{DynamicResource BodyTextBrush}"
@@ -596,7 +596,7 @@
                                                    FontSize="10" Foreground="{DynamicResource MutedTextBrush}"
                                                    TextWrapping="Wrap"/>
                                     </StackPanel>
-                                    <ComboBox x:Name="ThemeComboBox" Grid.Column="1" Width="122" Height="30"
+                                    <ComboBox x:Name="ThemeComboBox" Grid.Column="1" Width="136" Height="30"
                                               Style="{StaticResource MaterialComboBox}"
                                               VerticalAlignment="Center" Background="{DynamicResource SurfaceBrush}"
                                               Foreground="{DynamicResource BodyTextBrush}"

@@ -5,13 +5,26 @@ namespace ClipboardMiniBridge.Models;
 public sealed class AppSettings
 {
     private static readonly Regex InvalidDeviceNameCharacters =
-        new("[\"',;:.!?()\\[\\]<>]", RegexOptions.Compiled);
+        new("[\\\"',;:.!?()\\\\[\\\\]<>]", RegexOptions.Compiled);
 
     public string DeviceName { get; set; } = "Clipboard Mini Bridge";
 
-    public bool TextSyncEnabled { get; set; }
+    // Defaults are used until a paired device has its own settings entry.
+    public DevicePluginSettings DefaultDeviceSettings { get; set; } = new();
 
-    public bool ImageSyncEnabled { get; set; }
+    // Keyed by the stable KDE Connect device ID.
+    public Dictionary<string, DevicePluginSettings> DeviceSettings { get; set; } = new();
+
+    public DevicePluginSettings GetSettingsForDevice(string? deviceId)
+    {
+        if (!string.IsNullOrWhiteSpace(deviceId) &&
+            DeviceSettings.TryGetValue(deviceId, out var settings))
+        {
+            return settings;
+        }
+
+        return DefaultDeviceSettings;
+    }
 
     public static string NormalizeDeviceName(string? value)
     {
@@ -33,5 +46,36 @@ public sealed class AppSettings
         {
             DeviceName = "Clipboard Mini Bridge";
         }
+
+        DefaultDeviceSettings ??= new DevicePluginSettings();
+        DefaultDeviceSettings.Normalize();
+
+        DeviceSettings ??= new Dictionary<string, DevicePluginSettings>();
+        foreach (var settings in DeviceSettings.Values)
+        {
+            settings.Normalize();
+        }
+    }
+}
+
+public sealed class DevicePluginSettings
+{
+    public bool TextPluginEnabled { get; set; } = true;
+
+    public bool TextAutoShareEnabled { get; set; } = true;
+
+    // KDE Connect PC defaults to allowing password-manager-marked content.
+    public bool SendPasswords { get; set; } = true;
+
+    public bool ImagePluginEnabled { get; set; } = true;
+
+    public bool ImageAutoShareEnabled { get; set; } = true;
+
+    // Android image plugin currently rejects images larger than 128 MiB.
+    public int MaxImageSizeMB { get; set; } = 50;
+
+    public void Normalize()
+    {
+        MaxImageSizeMB = Math.Clamp(MaxImageSizeMB, 1, 128);
     }
 }

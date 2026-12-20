@@ -9,6 +9,10 @@ public sealed class AppSettings
 
     public string DeviceName { get; set; } = "Clipboard Mini Bridge";
 
+    public double? WindowLeft { get; set; }
+
+    public double? WindowTop { get; set; }
+
     // Defaults are used until a paired device has its own settings entry.
     public DevicePluginSettings DefaultDeviceSettings { get; set; } = new();
 

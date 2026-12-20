@@ -4,6 +4,8 @@
 
 - [x] Create a Windows-native WPF application shell.
 - [x] Add editable device display name and local sync preferences.
+- [x] Make the compact clipboard panel the startup window; add drag positioning and tray hide/exit behaviour.
+- [ ] Implement local clipboard capture, persistent history, filters, pinning and item application.
 - [x] Store settings beside the executable for portable use.
 - [x] Record Android-side protocol facts before implementing networking.
 - [ ] Build and launch on Windows.

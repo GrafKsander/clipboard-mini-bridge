@@ -3,11 +3,44 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Clipboard Mini Bridge"
         Width="560"
-        Height="650"
+        Height="760"
         MinWidth="500"
-        MinHeight="600"
+        MinHeight="650"
         WindowStartupLocation="CenterScreen"
         Background="#F3F5F8">
+    <Window.Resources>
+        <Style x:Key="SwitchCheckBoxStyle" TargetType="{x:Type CheckBox}">
+            <Setter Property="Focusable" Value="True" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type CheckBox}">
+                        <Grid Width="42" Height="24">
+                            <Border x:Name="Track"
+                                    Background="#D0D5DD"
+                                    CornerRadius="12" />
+                            <Ellipse x:Name="Thumb"
+                                     Width="18"
+                                     Height="18"
+                                     Margin="3"
+                                     Fill="White"
+                                     HorizontalAlignment="Left" />
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Track" Property="Background" Value="#2563EB" />
+                                <Setter TargetName="Thumb" Property="HorizontalAlignment" Value="Right" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Track" Property="Opacity" Value="0.45" />
+                                <Setter TargetName="Thumb" Property="Opacity" Value="0.7" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
     <Grid Margin="24">
         <Border Background="White"
                 BorderBrush="#E1E6ED"
@@ -20,12 +53,12 @@
                                FontSize="25"
                                FontWeight="SemiBold"
                                Foreground="#172033" />
-                    <TextBlock Text="A lightweight clipboard companion for KDE Connect"
+                    <TextBlock Text="Лёгкий клиент буфера обмена для KDE Connect"
                                Margin="0,7,0,22"
                                FontSize="13"
                                Foreground="#667085" />
 
-                    <TextBlock Text="DEVICE NAME"
+                    <TextBlock Text="ИМЯ УСТРОЙСТВА"
                                FontSize="11"
                                FontWeight="Bold"
                                Foreground="#667085"
@@ -36,13 +69,13 @@
                              Padding="10,7"
                              FontSize="14"
                              VerticalContentAlignment="Center" />
-                    <TextBlock Text="Up to 32 characters. This name will identify the Mini Client to Android devices."
+                    <TextBlock Text="До 32 символов. Под этим именем Mini Client будет виден на Android."
                                TextWrapping="Wrap"
                                FontSize="11"
                                Foreground="#667085"
                                Margin="0,6,0,22" />
 
-                    <TextBlock Text="CONNECTION"
+                    <TextBlock Text="ПОДКЛЮЧЕНИЕ"
                                FontSize="11"
                                FontWeight="Bold"
                                Foreground="#667085"
@@ -60,12 +93,12 @@
                                          Fill="#98A2B3"
                                          Margin="0,0,9,0"
                                          VerticalAlignment="Center" />
-                                <TextBlock Text="Not connected"
+                                <TextBlock Text="Не подключено"
                                            FontSize="14"
                                            FontWeight="SemiBold"
                                            Foreground="#344054" />
                             </DockPanel>
-                            <TextBlock Text="KDE Connect discovery, secure connection and pairing are not implemented in this prototype yet."
+                            <TextBlock Text="Обнаружение KDE Connect, защищённое соединение и сопряжение пока не реализованы."
                                        TextWrapping="Wrap"
                                        FontSize="12"
                                        Foreground="#667085"
@@ -73,28 +106,138 @@
                         </StackPanel>
                     </Border>
 
-                    <TextBlock Text="CLIPBOARD"
+                    <TextBlock Text="ПЛАГИНЫ БУФЕРА ОБМЕНА"
                                FontSize="11"
                                FontWeight="Bold"
                                Foreground="#667085"
                                Margin="0,0,0,8" />
-                    <CheckBox x:Name="TextSyncCheckBox"
-                              Content="Text clipboard synchronization"
-                              FontSize="14"
-                              Foreground="#344054"
-                              Margin="0,4,0,10" />
-                    <CheckBox x:Name="ImageSyncCheckBox"
-                              Content="Image clipboard synchronization"
-                              FontSize="14"
-                              Foreground="#344054"
-                              Margin="0,0,0,8" />
-                    <TextBlock Text="These switches currently save local preferences only. They do not start clipboard synchronization."
+                    <Border Background="#F6F8FB"
+                            BorderBrush="#E5EAF0"
+                            BorderThickness="1"
+                            CornerRadius="10"
+                            Padding="14"
+                            Margin="0,0,0,10">
+                        <Expander IsExpanded="True">
+                            <Expander.Header>
+                                <DockPanel LastChildFill="True">
+                                    <CheckBox x:Name="TextPluginEnabledCheckBox"
+                                              DockPanel.Dock="Right"
+                                              Style="{StaticResource SwitchCheckBoxStyle}"
+                                              VerticalAlignment="Center"
+                                              Margin="12,0,0,0" />
+                                    <TextBlock Text="Буфер обмена — текст"
+                                               FontSize="15"
+                                               FontWeight="SemiBold"
+                                               Foreground="#172033"
+                                               VerticalAlignment="Center" />
+                                </DockPanel>
+                            </Expander.Header>
+                            <StackPanel Margin="0,14,0,0"
+                                        IsEnabled="{Binding IsChecked, ElementName=TextPluginEnabledCheckBox}">
+                                <Separator Margin="0,0,0,12" />
+                                <DockPanel LastChildFill="True" Margin="0,0,0,12">
+                                    <CheckBox x:Name="TextAutoShareCheckBox"
+                                              DockPanel.Dock="Right"
+                                              Style="{StaticResource SwitchCheckBoxStyle}"
+                                              VerticalAlignment="Center"
+                                              Margin="12,0,0,0" />
+                                    <TextBlock Text="Автоматически отправлять буфер обмена с этого устройства"
+                                               TextWrapping="Wrap"
+                                               FontSize="13"
+                                               Foreground="#344054"
+                                               VerticalAlignment="Center" />
+                                </DockPanel>
+                                <DockPanel LastChildFill="True">
+                                    <CheckBox x:Name="TextSendPasswordsCheckBox"
+                                              DockPanel.Dock="Right"
+                                              Style="{StaticResource SwitchCheckBoxStyle}"
+                                              VerticalAlignment="Center"
+                                              Margin="12,0,0,0" />
+                                    <TextBlock Text="Отправлять пароли с этого устройства"
+                                               TextWrapping="Wrap"
+                                               FontSize="13"
+                                               Foreground="#344054"
+                                               VerticalAlignment="Center" />
+                                </DockPanel>
+                                <TextBlock Text="Учитываются отметки конфиденциального содержимого от менеджеров паролей, как в KDE Connect PC."
+                                           TextWrapping="Wrap"
+                                           FontSize="11"
+                                           Foreground="#667085"
+                                           Margin="0,8,0,0" />
+                            </StackPanel>
+                        </Expander>
+                    </Border>
+
+                    <Border Background="#F6F8FB"
+                            BorderBrush="#E5EAF0"
+                            BorderThickness="1"
+                            CornerRadius="10"
+                            Padding="14"
+                            Margin="0,0,0,16">
+                        <Expander IsExpanded="True">
+                            <Expander.Header>
+                                <DockPanel LastChildFill="True">
+                                    <CheckBox x:Name="ImagePluginEnabledCheckBox"
+                                              DockPanel.Dock="Right"
+                                              Style="{StaticResource SwitchCheckBoxStyle}"
+                                              VerticalAlignment="Center"
+                                              Margin="12,0,0,0" />
+                                    <TextBlock Text="Буфер обмена — изображения"
+                                               FontSize="15"
+                                               FontWeight="SemiBold"
+                                               Foreground="#172033"
+                                               VerticalAlignment="Center" />
+                                </DockPanel>
+                            </Expander.Header>
+                            <StackPanel Margin="0,14,0,0"
+                                        IsEnabled="{Binding IsChecked, ElementName=ImagePluginEnabledCheckBox}">
+                                <Separator Margin="0,0,0,12" />
+                                <DockPanel LastChildFill="True" Margin="0,0,0,14">
+                                    <CheckBox x:Name="ImageAutoShareCheckBox"
+                                              DockPanel.Dock="Right"
+                                              Style="{StaticResource SwitchCheckBoxStyle}"
+                                              VerticalAlignment="Center"
+                                              Margin="12,0,0,0" />
+                                    <TextBlock Text="Автоматически отправлять буфер обмена изображений с этого устройства"
+                                               TextWrapping="Wrap"
+                                               FontSize="13"
+                                               Foreground="#344054"
+                                               VerticalAlignment="Center" />
+                                </DockPanel>
+                                <TextBlock Text="Максимальный размер исходящего изображения"
+                                           FontSize="13"
+                                           Foreground="#344054"
+                                           Margin="0,0,0,6" />
+                                <DockPanel LastChildFill="False">
+                                    <TextBox x:Name="MaxImageSizeTextBox"
+                                             Width="86"
+                                             Height="34"
+                                             MaxLength="3"
+                                             Padding="8,5"
+                                             FontSize="13"
+                                             VerticalContentAlignment="Center" />
+                                    <TextBlock Text="МБ"
+                                               FontSize="13"
+                                               Foreground="#667085"
+                                               VerticalAlignment="Center"
+                                               Margin="9,0,0,0" />
+                                </DockPanel>
+                                <TextBlock Text="Ограничение применяется только к отправке изображений с Windows на другое устройство."
+                                           TextWrapping="Wrap"
+                                           FontSize="11"
+                                           Foreground="#667085"
+                                           Margin="0,7,0,0" />
+                            </StackPanel>
+                        </Expander>
+                    </Border>
+
+                    <TextBlock Text="Пока нет подключённых устройств. Здесь задаются настройки по умолчанию; после сопряжения настройки плагинов будут храниться отдельно для каждого устройства."
                                TextWrapping="Wrap"
                                FontSize="11"
                                Foreground="#667085"
-                               Margin="0,0,0,22" />
+                               Margin="0,0,0,16" />
 
-                    <Button Content="Save settings"
+                    <Button Content="Сохранить настройки"
                             Height="42"
                             HorizontalAlignment="Stretch"
                             Background="#2563EB"
@@ -106,13 +249,13 @@
                             Click="SaveSettingsButton_Click" />
 
                     <TextBlock x:Name="FeedbackText"
-                               Text="Prototype shell — network and clipboard features are not active."
+                               Text="Прототип интерфейса — сетевые функции и синхронизация пока не активны."
                                TextWrapping="Wrap"
                                FontSize="11"
                                Foreground="#667085"
                                Margin="0,14,0,8" />
                     <Separator Margin="0,8,0,10" />
-                    <TextBlock Text="PORTABLE DATA"
+                    <TextBlock Text="ПОРТАТИВНЫЕ ДАННЫЕ"
                                FontSize="10"
                                FontWeight="Bold"
                                Foreground="#667085" />

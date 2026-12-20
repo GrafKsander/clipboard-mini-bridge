@@ -329,10 +329,6 @@ public partial class MainWindow : Window
 
         Topmost = _settings.KeepOnTop;
         UpdateTopmostButton();
-        if (_settings.StartExpanded)
-        {
-            SetExpandedMode(true);
-        }
         ApplyTheme();
 
         if (_settings.WindowLeft is double left && _settings.WindowTop is double top &&
@@ -349,6 +345,11 @@ public partial class MainWindow : Window
             var area = SystemParameters.WorkArea;
             Left = area.Right - Width - 24;
             Top = area.Bottom - Height - 24;
+        }
+
+        if (_settings.StartExpanded)
+        {
+            SetExpandedMode(true);
         }
     }
 
@@ -504,7 +505,7 @@ public partial class MainWindow : Window
         try
         {
             using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(
-                @"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize");
+                @"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
             return key?.GetValue("AppsUseLightTheme") is int value && value == 0;
         }
         catch
@@ -593,6 +594,7 @@ public partial class MainWindow : Window
         {
             var safetyBackup = AppBackupService.RestoreBackup(dialog.FileName);
             _settings = SettingsStore.Load();
+            AutoStartService.SetEnabled(_settings.AutoStartEnabled);
             Topmost = _settings.KeepOnTop;
             UpdateTopmostButton();
             InitializeSettingsControls();
@@ -801,7 +803,7 @@ public partial class MainWindow : Window
         SetNavigationButtonState(SettingsNavigationButton, section == SettingsSection);
     }
 
-    private static void SetNavigationButtonState(System.Windows.Controls.Button button, bool selected)
+    private void SetNavigationButtonState(System.Windows.Controls.Button button, bool selected)
     {
         button.Background = selected ? NavigationSelectedBackground : NavigationDefaultBackground;
         button.Foreground = selected ? NavigationSelectedForeground : NavigationDefaultForeground;
@@ -828,7 +830,7 @@ public partial class MainWindow : Window
         RefreshHistory();
     }
 
-    private static void SetActiveTab(
+    private void SetActiveTab(
         System.Windows.Controls.Button active,
         System.Windows.Controls.Button inactive)
     {

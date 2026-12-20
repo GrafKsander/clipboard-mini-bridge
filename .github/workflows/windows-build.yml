@@ -1,0 +1,44 @@
+name: Windows x64 build
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build portable Windows app
+    runs-on: windows-latest
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore
+        run: dotnet restore src/ClipboardMiniBridge.App/ClipboardMiniBridge.App.csproj
+
+      - name: Publish self-contained Windows x64
+        run: >
+          dotnet publish src/ClipboardMiniBridge.App/ClipboardMiniBridge.App.csproj
+          --configuration Release
+          --runtime win-x64
+          --self-contained true
+          --output publish
+          -p:PublishSingleFile=true
+          -p:IncludeNativeLibrariesForSelfExtract=true
+          -p:DebugType=None
+          -p:DebugSymbols=false
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: clipboard-mini-bridge-win-x64
+          path: publish/
+          if-no-files-found: error
+          retention-days: 14

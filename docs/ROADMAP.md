@@ -22,7 +22,7 @@
 - [ ] Keep “Все” and “Закреплённые” history tabs and provide a visible “Очистить” action. The tabs are currently visual controls; clear remains disabled until local history exists.
 - [ ] “Очистить” clears the entire local history only after a confirmation prompt. Warn that pinned entries are also cleared.
 - [ ] Keep filters “Все”, “Текст”, “Изображения”. “Все” displays text and image records; the other filters restrict the list to the chosen content type. The current controls update selection styling only.
-- [ ] Show history as separate compact cards below the filters.
+- [ ] Show history as separate compact cards below the filters (the content region is now scrollable and ready for the list).
 - [ ] Each card shows source device name and time, a short text preview or image preview, a copy/apply-to-Windows-clipboard button, an individual delete control, and a pin/unpin control in the lower-right corner.
 - [ ] Image previews must scale/crop within the card's content area without overflowing or covering text/controls.
 - [ ] Copy applies that entry to the local Windows clipboard. Delete removes only that entry. Pinning affects the pinned tab and clear-history confirmation.

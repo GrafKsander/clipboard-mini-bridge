@@ -19,15 +19,20 @@ public partial class MainWindow : Window
         try
         {
             _settings = SettingsStore.Load();
+            var pluginSettings = _settings.DefaultDeviceSettings;
 
             DeviceNameTextBox.Text = _settings.DeviceName;
-            TextSyncCheckBox.IsChecked = _settings.TextSyncEnabled;
-            ImageSyncCheckBox.IsChecked = _settings.ImageSyncEnabled;
+            TextPluginEnabledCheckBox.IsChecked = pluginSettings.TextPluginEnabled;
+            TextAutoShareCheckBox.IsChecked = pluginSettings.TextAutoShareEnabled;
+            TextSendPasswordsCheckBox.IsChecked = pluginSettings.SendPasswords;
+            ImagePluginEnabledCheckBox.IsChecked = pluginSettings.ImagePluginEnabled;
+            ImageAutoShareCheckBox.IsChecked = pluginSettings.ImageAutoShareEnabled;
+            MaxImageSizeTextBox.Text = pluginSettings.MaxImageSizeMB.ToString();
             DataPathText.Text = SettingsStore.DataDirectory;
         }
         catch (Exception exception)
         {
-            FeedbackText.Text = "Could not load settings: " + exception.Message;
+            FeedbackText.Text = "Не удалось загрузить настройки: " + exception.Message;
             DataPathText.Text = SettingsStore.DataDirectory;
         }
     }
@@ -38,23 +43,37 @@ public partial class MainWindow : Window
 
         if (string.IsNullOrWhiteSpace(normalizedName))
         {
-            FeedbackText.Text = "Enter a device name containing at least one valid character.";
+            FeedbackText.Text = "Укажите имя устройства, содержащее хотя бы один допустимый символ.";
+            return;
+        }
+
+        if (!int.TryParse(MaxImageSizeTextBox.Text, out var maxImageSizeMB) ||
+            maxImageSizeMB is < 1 or > 128)
+        {
+            FeedbackText.Text = "Размер изображения должен быть целым числом от 1 до 128 МБ.";
+            MaxImageSizeTextBox.Focus();
+            MaxImageSizeTextBox.SelectAll();
             return;
         }
 
         _settings.DeviceName = normalizedName;
-        _settings.TextSyncEnabled = TextSyncCheckBox.IsChecked == true;
-        _settings.ImageSyncEnabled = ImageSyncCheckBox.IsChecked == true;
+        var pluginSettings = _settings.DefaultDeviceSettings;
+        pluginSettings.TextPluginEnabled = TextPluginEnabledCheckBox.IsChecked == true;
+        pluginSettings.TextAutoShareEnabled = TextAutoShareCheckBox.IsChecked == true;
+        pluginSettings.SendPasswords = TextSendPasswordsCheckBox.IsChecked == true;
+        pluginSettings.ImagePluginEnabled = ImagePluginEnabledCheckBox.IsChecked == true;
+        pluginSettings.ImageAutoShareEnabled = ImageAutoShareCheckBox.IsChecked == true;
+        pluginSettings.MaxImageSizeMB = maxImageSizeMB;
 
         try
         {
             SettingsStore.Save(_settings);
             DeviceNameTextBox.Text = normalizedName;
-            FeedbackText.Text = "Settings saved locally.";
+            FeedbackText.Text = "Настройки сохранены локально.";
         }
         catch (Exception exception)
         {
-            FeedbackText.Text = "Could not save settings: " + exception.Message;
+            FeedbackText.Text = "Не удалось сохранить настройки: " + exception.Message;
         }
     }
 }

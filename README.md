@@ -2,26 +2,9 @@
 
 A lightweight Windows clipboard client for KDE Connect-compatible Android devices.
 
+> **AI-assisted / vibe-coded project:** developed with the help of AI tools, with architecture, implementation decisions and verification reviewed throughout development.
+
 The project is independent of KDE Connect for Windows. It is intended to handle text and image clipboard synchronization while allowing the full KDE Connect desktop application to continue providing its other features.
-
-## Current status
-
-**Early UI and settings prototype.** The current application is only a WPF shell:
-
-- editable device display name (limited to 32 characters using the Android-side filtering rules);
-- expandable text and image plugin sections with independent enable switches;
-- text options for automatic sharing and password-manager-marked clipboard content;
-- image option for automatic sharing and an outgoing image size limit (1–128 MiB, default 50 MiB);
-- default plugin settings plus a settings map keyed by KDE Connect device ID, ready for the device list;
-- portable settings stored in a `data` directory beside the executable.
-
-The displayed plugin controls currently save local preferences only. They do not start or stop network or clipboard synchronization. Until device discovery and pairing exist, the window edits the default settings profile; paired devices will have independent settings.
-
-KDE Connect discovery, TLS, pairing, packet transport and clipboard synchronization are **not implemented yet**. Manual clipboard sending is not implemented in this prototype; when added, it will follow KDE Connect's manual-send behavior rather than being controlled by the automatic-sharing options.
-
-## Compatibility references
-
-The text plugin defaults and manual-send separation were checked against the KDE Connect PC fork's `clipboardplugin.cpp` and `kdeconnect_clipboard_config.qml`. The Android fork's image plugin currently accepts image payloads up to 128 MiB and enables the plugin by default. The Mini Client's outgoing image limit is therefore capped at 128 MiB.
 
 ## Technology
 
@@ -42,7 +25,7 @@ The project targets Windows because WPF and the Windows clipboard APIs are Windo
 
 ## Portable data
 
-The prototype stores settings under:
+The application is designed to store its settings under:
 
 ```
 <data beside executable>\data\settings.json
@@ -50,9 +33,10 @@ The prototype stores settings under:
 
 This location is intentional for the planned portable distribution. Keep the whole folder together when moving the application. Do not place the application in a write-protected directory if it needs to save settings.
 
-## Protocol notes
+## Project documentation
 
-See [docs/PROTOCOL.md](docs/PROTOCOL.md) for source-verified compatibility details and [docs/ROADMAP.md](docs/ROADMAP.md) for implementation stages.
+- [Protocol compatibility notes](docs/PROTOCOL.md)
+- [Implementation roadmap](docs/ROADMAP.md)
 
 ## Scope
 

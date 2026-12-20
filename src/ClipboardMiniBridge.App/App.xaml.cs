@@ -1,5 +1,8 @@
 using System.Drawing;
-using System.Windows;
+using Application = System.Windows.Application;
+using StartupEventArgs = System.Windows.StartupEventArgs;
+using ExitEventArgs = System.Windows.ExitEventArgs;
+using WindowState = System.Windows.WindowState;
 using Forms = System.Windows.Forms;
 
 namespace ClipboardMiniBridge;
@@ -13,7 +16,7 @@ public partial class App : Application
         ShutdownMode = ShutdownMode.OnExplicitShutdown;
         base.OnStartup(e);
 
-        MainWindow = new MainWindow();
+        MainWindow = new ClipboardMiniBridge.MainWindow();
         MainWindow.Show();
         InitializeTrayIcon();
     }
@@ -52,7 +55,7 @@ public partial class App : Application
 
     private void ExitApplication()
     {
-        if (MainWindow is MainWindow window)
+        if (MainWindow is ClipboardMiniBridge.MainWindow window)
         {
             window.AllowClose = true;
             window.Close();

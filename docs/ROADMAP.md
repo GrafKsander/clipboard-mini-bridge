@@ -6,7 +6,8 @@
 - [x] Make the compact clipboard panel the startup window; add drag positioning and tray hide/exit behaviour.
 - [x] Store settings beside the executable for portable use.
 - [x] Record Android-side protocol facts before implementing networking.
-- [ ] Rework the compact window to match the approved three-section navigation and clipboard layout.
+- [x] Add the compact window's persistent three-section navigation and section switching.
+- [ ] Complete the compact Clipboard section: clear-history confirmation and history card layout.
 - [ ] Add the ordinary (expanded) application window and navigation between compact and ordinary modes.
 - [ ] Implement the Devices section layout: collapsible connected/available groups, device cards and per-device detail view.
 - [ ] Implement the Settings section layout for application-wide options only.
@@ -16,13 +17,13 @@
 
 ### Compact window: Clipboard section
 
-- [ ] Keep the compact window fixed-size and draggable; do not add user resizing.
-- [ ] Header: “Буфер обмена” and small app name on the left; expand-to-ordinary-window and hide-to-tray controls on the right.
-- [ ] Keep “Все” and “Закреплённые” history tabs.
-- [ ] Replace the three-dot overflow control with a visible “Очистить” button. It clears local history only after confirmation; the confirmation must warn that pinned entries are also cleared.
-- [ ] Keep filters “Все”, “Текст”, “Изображения”. “Все” displays both text and image entries; the other filters show only their respective content type.
+- [x] Keep the compact window fixed-size and draggable; do not add user resizing.
+- [ ] Header: “Буфер обмена” and small app name on the left; expand-to-ordinary-window and hide-to-tray controls on the right. The expand control is currently present but disabled until the ordinary window is implemented.
+- [ ] Keep “Все” and “Закреплённые” history tabs and provide a visible “Очистить” action. The tabs are currently visual controls; clear remains disabled until local history exists.
+- [ ] “Очистить” clears the entire local history only after a confirmation prompt. Warn that pinned entries are also cleared.
+- [ ] Keep filters “Все”, “Текст”, “Изображения”. “Все” displays text and image records; the other filters restrict the list to the chosen content type. The current controls update selection styling only.
 - [ ] Show history as separate compact cards below the filters.
-- [ ] Each card shows source device name and time, a short text preview or a contained image preview, a copy button, an individual delete control, and a pin/unpin control at the lower right.
+- [ ] Each card shows source device name and time, a short text preview or image preview, a copy/apply-to-Windows-clipboard button, an individual delete control, and a pin/unpin control in the lower-right corner.
 - [ ] Image previews must scale/crop within the card's content area without overflowing or covering text/controls.
 - [ ] Copy applies that entry to the local Windows clipboard. Delete removes only that entry. Pinning affects the pinned tab and clear-history confirmation.
 - [ ] Keep history local to this Windows installation; do not create shared/cloud history.
@@ -30,31 +31,33 @@
 
 ### Bottom navigation
 
-- [ ] Add persistent bottom navigation with exactly three sections: “Буфер”, “Устройства”, “Настройки”.
-- [ ] The selected section controls the main content area. Do not put plugin settings behind a gear button in the clipboard header.
-- [ ] The header expand control opens the ordinary window; it is not a settings shortcut.
+- [x] Add persistent bottom navigation with exactly three sections: “Буфер”, “Устройства”, “Настройки”.
+- [x] The selected section replaces the main content area while retaining the shared application frame.
+- [ ] Complete the ordinary window with the same logical sections in an expanded layout.
 
 ### Devices section
 
 - [ ] Show two collapsible categories: “Подключённые устройства” and “Доступные устройства”.
-- [ ] Each connected device appears as a compact device card/tab showing its device name and a manual “Отправить буфер обмена” action. The action sends the current clipboard to that peer without opening its details.
-- [ ] Selecting the device card/name opens that device's details and plugin settings.
-- [ ] Device details are per peer, keyed by stable KDE Connect device ID.
-- [ ] Text plugin: main enable checkbox in the plugin header; expandable details with checkboxes for automatic clipboard sending from this Windows device and sending password-manager-marked content.
-- [ ] Image plugin: main enable checkbox in the plugin header; expandable details with a checkbox for automatic image clipboard sending and a maximum outgoing image size field in MiB.
-- [ ] Plugin enable switches control that plugin for the selected peer. Automatic-send checkboxes control automatic sending only; they must not disable manual sending.
-- [ ] Manual send is per connected device and follows KDE Connect semantics; do not invent a new packet or a separate manual-send enable toggle.
+- [ ] Connected peers appear as compact device cards/tabs showing their device name and a manual “Отправить буфер обмена” action. The action sends the current Windows clipboard to that peer directly from its card, without opening device details.
+- [ ] Selecting the device name/card opens its details.
+- [ ] Device plugin preferences are stored separately per peer, keyed by stable KDE Connect device ID.
+- [ ] Device details contain two plugin sections, each expandable like a spoiler:
+  - **Clipboard — text:** main enable checkbox in the plugin header. Expanded options: checkbox for automatically sending clipboard changes from this Windows device; checkbox for allowing password-manager-marked content to be sent.
+  - **Clipboard — images:** main enable checkbox in the plugin header. Expanded options: checkbox for automatically sending image clipboard changes; maximum outgoing image size in MiB.
+- [ ] Main plugin switch enables/disables that plugin for the selected peer. Automatic-send checkboxes control automatic sending only; they must not disable manual send.
+- [ ] Do not add a separate manual-send toggle or invent a special packet. Manual send follows KDE Connect semantics and is per peer.
 - [ ] Android plugins remain manually enabled/disabled by the user on Android. The Windows client must not remotely change Android plugin settings.
-- [ ] Available devices are shown separately and can be selected for the normal KDE Connect pairing flow; do not present them as connected peers.
+- [ ] Available devices are discovered but not yet paired; selecting one proceeds through the normal KDE Connect pairing flow.
 
 ### Settings section
+
+Only application-wide preferences belong here; per-device plugin preferences do not.
 
 - [ ] Application-wide auto-start toggle.
 - [ ] Theme selection: automatic, light, dark.
 - [ ] Startup window selection: compact mini-window or ordinary window.
-- [ ] Backup and restore controls for application settings, identity and history, with clear scope and safe restore behaviour to be specified before implementation.
-- [ ] About section with application information and a link to the GitHub repository.
-- [ ] Do not place per-device clipboard plugin settings in global Settings.
+- [ ] Backup and restore. Define backup scope and safe restore behaviour before implementation; consider settings, history, device identity/certificates and pairing data so restoring does not accidentally overwrite or detach identity.
+- [ ] About information and a link to the GitHub project.
 
 ## Stage 0.2 — local clipboard history
 

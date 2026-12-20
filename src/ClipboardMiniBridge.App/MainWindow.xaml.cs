@@ -614,18 +614,35 @@ public partial class MainWindow : Window
         {
             var safetyBackup = AppBackupService.RestoreBackup(dialog.FileName);
             _settings = SettingsStore.Load();
-            AutoStartService.SetEnabled(_settings.AutoStartEnabled);
+            string? startupWarning = null;
+            try
+            {
+                AutoStartService.SetEnabled(_settings.AutoStartEnabled);
+            }
+            catch (Exception startupException)
+            {
+                startupWarning = startupException.Message;
+                _settings.AutoStartEnabled = false;
+            }
+
             Topmost = _settings.KeepOnTop;
             UpdateTopmostButton();
             InitializeSettingsControls();
             _historyStore = new ClipboardHistoryStore();
             RefreshHistory();
+            SaveApplicationSettings();
+
+            var restoreMessage = $"Данные восстановлены. Предыдущая версия сохранена отдельно:\n{safetyBackup}";
+            if (startupWarning is not null)
+            {
+                restoreMessage += $"\n\nНе удалось восстановить параметр автозапуска Windows: {startupWarning}";
+            }
 
             MessageBox.Show(
-                $"Данные восстановлены. Предыдущая версия сохранена отдельно:\n{safetyBackup}",
+                restoreMessage,
                 "Clipboard Mini Bridge",
                 MessageBoxButton.OK,
-                MessageBoxImage.Information);
+                startupWarning is null ? MessageBoxImage.Information : MessageBoxImage.Warning);
         }
         catch (Exception exception)
         {

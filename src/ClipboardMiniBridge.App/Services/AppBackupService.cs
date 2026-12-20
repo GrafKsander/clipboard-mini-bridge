@@ -52,10 +52,8 @@ internal static class AppBackupService
             archive.CreateEntryFromFile(file, entryName, CompressionLevel.Optimal);
         }
 
-        if (archive.Entries.Count == 0)
-        {
-            throw new InvalidDataException("There is no application data to back up.");
-        }
+        // The archive is opened in Create mode, where reading Entries is unsupported.
+        // settings.json is always included, so the archive cannot be empty here.
     }
 
     public static string RestoreBackup(string sourcePath)

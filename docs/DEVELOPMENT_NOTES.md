@@ -189,3 +189,11 @@ The workflow definition itself required no change. These source corrections have
 ## Follow-up Windows build failure (2026-12-20)
 
 The first rerun used the corrected commit and exposed additional compile-time namespace collisions caused by enabling both WPF and Windows Forms. Explicit aliases now select WPF `Brushes`, `Color`, `ColorConverter`, `MessageBox`, `Clipboard`, and `TextDataFormat`. Navigation alignment enum references are fully qualified to avoid member/type name resolution conflicts. These are source fixes only; a subsequent Windows Actions build is still required to verify compilation.
+
+
+## Window controls and visual polish (2026-12-20)
+
+- Added a dedicated minimize-to-taskbar button in expanded mode; the compact window does not show this control.
+- Added a pin/topmost toggle to the shared header, available in both compact and expanded modes. The selected state is persisted in `data/settings.json` and restored on startup.
+- Added a narrow rounded WPF scrollbar template for the application's vertical scroll areas, with hover and drag feedback.
+- These changes are source-level only until a fresh Windows build and runtime check. Verify topmost behaviour across both window modes, persistence after restart, minimizing/restoring from the taskbar, and scrollbar dragging/wheel scrolling.

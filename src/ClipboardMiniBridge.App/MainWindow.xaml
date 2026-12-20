@@ -14,8 +14,8 @@
     <Window.Resources>
         <Style x:Key="PillButton" TargetType="Button">
             <Setter Property="Padding" Value="12,7"/>
-            <Setter Property="Background" Value="#F2F4F7"/>
-            <Setter Property="Foreground" Value="#344054"/>
+            <Setter Property="Background" Value="{DynamicResource ChipSurfaceBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource BodyTextBrush}"/>
             <Setter Property="BorderThickness" Value="0"/>
             <Setter Property="FontSize" Value="12"/>
             <Setter Property="Cursor" Value="Hand"/>
@@ -40,7 +40,7 @@
         <Style x:Key="HistoryTabButton" TargetType="Button">
             <Setter Property="Padding" Value="8,7,8,9"/>
             <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="Foreground" Value="#667085"/>
+            <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/>
             <Setter Property="BorderBrush" Value="Transparent"/>
             <Setter Property="BorderThickness" Value="0,0,0,2"/>
             <Setter Property="FontSize" Value="12"/>
@@ -70,7 +70,7 @@
             <Setter Property="Width" Value="32"/>
             <Setter Property="Height" Value="32"/>
             <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="Foreground" Value="#667085"/>
+            <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/>
             <Setter Property="BorderThickness" Value="0"/>
             <Setter Property="FontSize" Value="19"/>
             <Setter Property="Cursor" Value="Hand"/>
@@ -94,15 +94,15 @@
                                         <Thumb.Template>
                                             <ControlTemplate TargetType="Thumb">
                                                 <Border x:Name="ThumbSurface"
-                                                        Background="#C7D2E0"
+                                                        Background="{DynamicResource ScrollbarThumbBrush}"
                                                         CornerRadius="4"
                                                         Margin="1,2"/>
                                                 <ControlTemplate.Triggers>
                                                     <Trigger Property="IsMouseOver" Value="True">
-                                                        <Setter TargetName="ThumbSurface" Property="Background" Value="#98A9BE"/>
+                                                        <Setter TargetName="ThumbSurface" Property="Background" Value="{DynamicResource ScrollbarHoverBrush}"/>
                                                     </Trigger>
                                                     <Trigger Property="IsDragging" Value="True">
-                                                        <Setter TargetName="ThumbSurface" Property="Background" Value="#7187A2"/>
+                                                        <Setter TargetName="ThumbSurface" Property="Background" Value="{DynamicResource ScrollbarDragBrush}"/>
                                                     </Trigger>
                                                 </ControlTemplate.Triggers>
                                             </ControlTemplate>
@@ -116,9 +116,26 @@
             </Setter>
         </Style>
 
+        <SolidColorBrush x:Key="AppBackgroundBrush" Color="{DynamicResource AppBackgroundBrush}"/>
+        <SolidColorBrush x:Key="SurfaceBrush" Color="{DynamicResource SurfaceBrush}"/>
+        <SolidColorBrush x:Key="BorderBrush" Color="{DynamicResource BorderBrush}"/>
+        <SolidColorBrush x:Key="PrimaryTextBrush" Color="{DynamicResource PrimaryTextBrush}"/>
+        <SolidColorBrush x:Key="BodyTextBrush" Color="{DynamicResource BodyTextBrush}"/>
+        <SolidColorBrush x:Key="SecondaryTextBrush" Color="{DynamicResource SecondaryTextBrush}"/>
+        <SolidColorBrush x:Key="MutedTextBrush" Color="{DynamicResource MutedTextBrush}"/>
+        <SolidColorBrush x:Key="AccentSurfaceBrush" Color="{DynamicResource AccentSurfaceBrush}"/>
+        <SolidColorBrush x:Key="AccentBrush" Color="{DynamicResource AccentBrush}"/>
+        <SolidColorBrush x:Key="AccentStrongBrush" Color="{DynamicResource AccentStrongBrush}"/>
+        <SolidColorBrush x:Key="ChipSurfaceBrush" Color="{DynamicResource ChipSurfaceBrush}"/>
+        <SolidColorBrush x:Key="ChipSelectedBrush" Color="{DynamicResource ChipSelectedBrush}"/>
+        <SolidColorBrush x:Key="DividerBrush" Color="{DynamicResource DividerBrush}"/>
+        <SolidColorBrush x:Key="ScrollbarThumbBrush" Color="{DynamicResource ScrollbarThumbBrush}"/>
+        <SolidColorBrush x:Key="ScrollbarHoverBrush" Color="{DynamicResource ScrollbarHoverBrush}"/>
+        <SolidColorBrush x:Key="ScrollbarDragBrush" Color="{DynamicResource ScrollbarDragBrush}"/>
+
         <Style x:Key="NavigationButton" TargetType="Button">
             <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="Foreground" Value="#667085"/>
+            <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/>
             <Setter Property="BorderThickness" Value="0"/>
             <Setter Property="Padding" Value="4,5"/>
             <Setter Property="Cursor" Value="Hand"/>
@@ -131,7 +148,7 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Root" Property="Background" Value="#F2F4F7"/>
+                                <Setter TargetName="Root" Property="Background" Value="{DynamicResource ChipSurfaceBrush}"/>
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
                                 <Setter TargetName="Root" Property="Opacity" Value="0.45"/>
@@ -143,7 +160,7 @@
         </Style>
     </Window.Resources>
 
-    <Border Background="#F8FAFC" BorderBrush="#DDE3EA" BorderThickness="1" CornerRadius="18">
+    <Border Background="{DynamicResource AppBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="18">
         <Border.Effect>
             <DropShadowEffect BlurRadius="22" ShadowDepth="4" Opacity="0.16"/>
         </Border.Effect>
@@ -167,13 +184,13 @@
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <Border Width="30" Height="30" CornerRadius="9" Background="#EAF1FF" Margin="0,0,10,0">
-                            <TextBlock Text="▣" Foreground="#2563EB" FontSize="18"
+                        <Border Width="30" Height="30" CornerRadius="9" Background="{DynamicResource AccentSurfaceBrush}" Margin="0,0,10,0">
+                            <TextBlock Text="▣" Foreground="{DynamicResource AccentStrongBrush}" FontSize="18"
                                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <StackPanel VerticalAlignment="Center">
-                            <TextBlock Text="Буфер обмена" FontSize="15" FontWeight="SemiBold" Foreground="#172033"/>
-                            <TextBlock Text="Clipboard Mini Bridge" FontSize="10" Foreground="#98A2B3"/>
+                            <TextBlock Text="Буфер обмена" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}"/>
+                            <TextBlock Text="Clipboard Mini Bridge" FontSize="10" Foreground="{DynamicResource MutedTextBrush}"/>
                         </StackPanel>
                     </StackPanel>
                     <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
@@ -205,7 +222,7 @@
                         </Grid.ColumnDefinitions>
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <Button x:Name="AllItemsTab" Content="Все" Style="{StaticResource HistoryTabButton}"
-                                    Foreground="#2457C5" BorderBrush="#2457C5" FontWeight="SemiBold"
+                                    Foreground="{DynamicResource AccentBrush}" BorderBrush="{DynamicResource AccentBrush}" FontWeight="SemiBold"
                                     Margin="0,0,12,0" Click="AllItemsTab_Click"/>
                             <Button x:Name="PinnedItemsTab" Content="Закреплённые"
                                     Style="{StaticResource HistoryTabButton}"
@@ -218,10 +235,10 @@
                     </Grid>
                 </Border>
 
-                <Border Grid.Row="1" Background="#F8FAFC" Padding="16,12,16,8">
+                <Border Grid.Row="1" Background="{DynamicResource AppBackgroundBrush}" Padding="16,12,16,8">
                     <StackPanel Orientation="Horizontal">
                         <Button x:Name="AllFilterButton" Content="Все" Style="{StaticResource PillButton}"
-                                Background="#E4E7EC" Margin="0,0,5,0" Click="AllFilterButton_Click"/>
+                                Background="{DynamicResource ChipSelectedBrush}" Margin="0,0,5,0" Click="AllFilterButton_Click"/>
                         <Button x:Name="TextFilterButton" Content="Текст" Style="{StaticResource PillButton}"
                                 Margin="0,0,5,0" Click="TextFilterButton_Click"/>
                         <Button x:Name="ImageFilterButton" Content="Изображения"
@@ -241,7 +258,7 @@
                             </ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <Border Background="White" BorderBrush="#E6EAF0" BorderThickness="1"
+                                    <Border Background="White" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
                                             CornerRadius="12" Padding="11" Margin="0,0,0,8">
                                         <Grid>
                                             <Grid.RowDefinitions>
@@ -257,21 +274,21 @@
                                             <StackPanel Grid.Row="0" Grid.Column="0" Orientation="Horizontal"
                                                         VerticalAlignment="Center">
                                                 <TextBlock Text="{Binding SourceLabel}" FontSize="10"
-                                                           FontWeight="SemiBold" Foreground="#475467"/>
-                                                <TextBlock Text=" · " FontSize="10" Foreground="#98A2B3"/>
+                                                           FontWeight="SemiBold" Foreground="{DynamicResource BodyTextBrush}"/>
+                                                <TextBlock Text=" · " FontSize="10" Foreground="{DynamicResource MutedTextBrush}"/>
                                                 <TextBlock Text="{Binding TimeLabel}" FontSize="10"
-                                                           Foreground="#98A2B3"/>
+                                                           Foreground="{DynamicResource MutedTextBrush}"/>
                                             </StackPanel>
                                             <Button Grid.Row="0" Grid.Column="1" Content="×"
                                                     Width="28" Height="26" HorizontalAlignment="Right"
                                                     Background="Transparent" BorderThickness="0"
-                                                    Foreground="#98A2B3" FontSize="17" Cursor="Hand"
+                                                    Foreground="{DynamicResource MutedTextBrush}" FontSize="17" Cursor="Hand"
                                                     ToolTip="Удалить эту запись"
                                                     Click="DeleteHistoryItem_Click"/>
 
                                             <TextBlock Grid.Row="1" Grid.Column="0" Text="{Binding TextPreview}"
                                                        Visibility="{Binding TextVisibility}"
-                                                       FontSize="12" Foreground="#344054"
+                                                       FontSize="12" Foreground="{DynamicResource BodyTextBrush}"
                                                        TextWrapping="Wrap" TextTrimming="CharacterEllipsis"
                                                        MaxHeight="66" Margin="0,8,8,8"/>
                                             <Image Grid.Row="1" Grid.Column="0" Source="{Binding PreviewImage}"
@@ -281,20 +298,20 @@
                                             <TextBlock Grid.Row="1" Grid.Column="0"
                                                        Text="Предпросмотр изображения недоступен"
                                                        Visibility="{Binding MissingImageVisibility}"
-                                                       FontSize="11" Foreground="#98A2B3"
+                                                       FontSize="11" Foreground="{DynamicResource MutedTextBrush}"
                                                        Margin="0,8,8,8"/>
 
                                             <Button Grid.Row="1" Grid.Column="1" Grid.RowSpan="2"
                                                     Width="32" Height="32" Content="▢"
                                                     HorizontalAlignment="Right" VerticalAlignment="Center"
-                                                    Background="#F2F4F7" BorderThickness="0"
-                                                    Foreground="#344054" FontSize="17" Cursor="Hand"
+                                                    Background="{DynamicResource ChipSurfaceBrush}" BorderThickness="0"
+                                                    Foreground="{DynamicResource BodyTextBrush}" FontSize="17" Cursor="Hand"
                                                     ToolTip="Скопировать в буфер Windows"
                                                     Click="CopyHistoryItem_Click"/>
 
                                             <Button Grid.Row="2" Grid.Column="0" Content="{Binding PinButtonText}"
                                                     HorizontalAlignment="Right" Background="Transparent"
-                                                    BorderThickness="0" Foreground="#667085"
+                                                    BorderThickness="0" Foreground="{DynamicResource SecondaryTextBrush}"
                                                     FontSize="10" Padding="5,3" Cursor="Hand"
                                                     Click="PinHistoryItem_Click"/>
                                         </Grid>
@@ -303,22 +320,22 @@
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
 
-                        <Border x:Name="EmptyHistoryPanel" Background="White" BorderBrush="#E6EAF0"
+                        <Border x:Name="EmptyHistoryPanel" Background="White" BorderBrush="{DynamicResource BorderBrush}"
                                 BorderThickness="1" CornerRadius="12">
                             <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center"
                                         Margin="26" MaxWidth="420">
-                                <Border Width="54" Height="54" CornerRadius="16" Background="#EEF2F6"
+                                <Border Width="54" Height="54" CornerRadius="16" Background="{DynamicResource ChipSurfaceBrush}"
                                         HorizontalAlignment="Center" Margin="0,0,0,14">
-                                    <TextBlock Text="▤" FontSize="27" Foreground="#667085"
+                                    <TextBlock Text="▤" FontSize="27" Foreground="{DynamicResource SecondaryTextBrush}"
                                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                 </Border>
                                 <TextBlock x:Name="EmptyHistoryTitle" Text="История пока пуста"
                                            FontSize="15" FontWeight="SemiBold"
-                                           Foreground="#344054" HorizontalAlignment="Center"/>
+                                           Foreground="{DynamicResource BodyTextBrush}" HorizontalAlignment="Center"/>
                                 <TextBlock x:Name="EmptyHistoryDescription"
                                            Text="Здесь будут появляться скопированные тексты и изображения. История хранится локально на этом компьютере."
                                            TextWrapping="Wrap" TextAlignment="Center" FontSize="11"
-                                           Foreground="#98A2B3" Margin="0,8,0,0"/>
+                                           Foreground="{DynamicResource MutedTextBrush}" Margin="0,8,0,0"/>
                             </StackPanel>
                         </Border>
                     </Grid>
@@ -330,187 +347,172 @@
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                     <StackPanel>
                         <TextBlock Text="Устройства" FontSize="18" FontWeight="SemiBold"
-                                   Foreground="#172033" Margin="2,0,0,4"/>
+                                   Foreground="{DynamicResource PrimaryTextBrush}" Margin="2,0,0,4"/>
                         <TextBlock Text="Управление подключениями и настройками каждого устройства."
-                                   FontSize="11" Foreground="#667085" TextWrapping="Wrap"
+                                   FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap"
                                    Margin="2,0,0,14"/>
 
-                        <Expander IsExpanded="True" Background="White" BorderBrush="#E6EAF0"
+                        <Expander IsExpanded="True" Background="White" BorderBrush="{DynamicResource BorderBrush}"
                                   BorderThickness="1" Padding="12" Margin="0,0,0,10">
                             <Expander.Header>
                                 <DockPanel LastChildFill="True">
                                     <TextBlock Text="Подключённые устройства" FontSize="13"
-                                               FontWeight="SemiBold" Foreground="#344054"/>
-                                    <TextBlock Text="0" DockPanel.Dock="Right" Foreground="#98A2B3"
+                                               FontWeight="SemiBold" Foreground="{DynamicResource BodyTextBrush}"/>
+                                    <TextBlock Text="0" DockPanel.Dock="Right" Foreground="{DynamicResource MutedTextBrush}"
                                                FontSize="11" Margin="8,0,2,0"/>
                                 </DockPanel>
                             </Expander.Header>
                             <StackPanel Margin="0,10,0,2">
                                 <TextBlock Text="Пока нет подключённых устройств"
-                                           FontSize="12" Foreground="#475467"
+                                           FontSize="12" Foreground="{DynamicResource BodyTextBrush}"
                                            HorizontalAlignment="Center" Margin="0,4,0,5"/>
                                 <TextBlock Text="После обнаружения и сопряжения здесь появятся карточки устройств с кнопкой ручной отправки буфера обмена."
-                                           FontSize="10" Foreground="#98A2B3" TextWrapping="Wrap"
+                                           FontSize="10" Foreground="{DynamicResource MutedTextBrush}" TextWrapping="Wrap"
                                            TextAlignment="Center" Margin="8,0,8,8"/>
                             </StackPanel>
                         </Expander>
 
-                        <Expander IsExpanded="True" Background="White" BorderBrush="#E6EAF0"
+                        <Expander IsExpanded="True" Background="White" BorderBrush="{DynamicResource BorderBrush}"
                                   BorderThickness="1" Padding="12" Margin="0,0,0,10">
                             <Expander.Header>
                                 <DockPanel LastChildFill="True">
                                     <TextBlock Text="Доступные устройства" FontSize="13"
-                                               FontWeight="SemiBold" Foreground="#344054"/>
-                                    <TextBlock Text="0" DockPanel.Dock="Right" Foreground="#98A2B3"
+                                               FontWeight="SemiBold" Foreground="{DynamicResource BodyTextBrush}"/>
+                                    <TextBlock Text="0" DockPanel.Dock="Right" Foreground="{DynamicResource MutedTextBrush}"
                                                FontSize="11" Margin="8,0,2,0"/>
                                 </DockPanel>
                             </Expander.Header>
                             <StackPanel Margin="0,10,0,2">
                                 <TextBlock Text="Новых устройств пока не обнаружено"
-                                           FontSize="12" Foreground="#475467"
+                                           FontSize="12" Foreground="{DynamicResource BodyTextBrush}"
                                            HorizontalAlignment="Center" Margin="0,4,0,5"/>
                                 <TextBlock Text="Устройства поблизости появятся здесь после запуска сетевого обнаружения KDE Connect."
-                                           FontSize="10" Foreground="#98A2B3" TextWrapping="Wrap"
+                                           FontSize="10" Foreground="{DynamicResource MutedTextBrush}" TextWrapping="Wrap"
                                            TextAlignment="Center" Margin="8,0,8,8"/>
                             </StackPanel>
                         </Expander>
 
-                        <Border Background="#F2F4F7" CornerRadius="10" Padding="12">
+                        <Border Background="{DynamicResource ChipSurfaceBrush}" CornerRadius="10" Padding="12">
                             <TextBlock Text="Обнаружение, сопряжение и индивидуальные настройки плагинов ещё не подключены. Android-плагины по-прежнему включаются вручную на самом Android-устройстве."
-                                       FontSize="10" Foreground="#667085" TextWrapping="Wrap"/>
+                                       FontSize="10" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap"/>
                         </Border>
                     </StackPanel>
                 </ScrollViewer>
             </Grid>
 
-            <!-- Global application settings layout; controls remain informational until their services exist -->
+            <!-- Global application settings -->
             <Grid x:Name="SettingsSection" Grid.Row="1" Grid.Column="1" Visibility="Collapsed" Margin="16,12">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                     <StackPanel>
                         <TextBlock Text="Настройки" FontSize="18" FontWeight="SemiBold"
-                                   Foreground="#172033" Margin="2,0,0,4"/>
+                                   Foreground="{DynamicResource PrimaryTextBrush}" Margin="2,0,0,4"/>
                         <TextBlock Text="Общие параметры приложения. Настройки плагинов задаются отдельно для каждого устройства."
-                                   FontSize="11" Foreground="#667085" TextWrapping="Wrap"
+                                   FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap"
                                    Margin="2,0,0,14"/>
 
-                        <Border Background="White" BorderBrush="#E6EAF0" BorderThickness="1"
-                                CornerRadius="12" Padding="14" Margin="0,0,0,10">
+                        <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                                BorderThickness="1" CornerRadius="12" Padding="14" Margin="0,0,0,10">
                             <StackPanel>
-                                <TextBlock Text="Поведение приложения" FontSize="13"
-                                           FontWeight="SemiBold" Foreground="#344054"
-                                           Margin="0,0,0,10"/>
+                                <TextBlock Text="Поведение приложения" FontSize="13" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource BodyTextBrush}" Margin="0,0,0,10"/>
                                 <Grid Margin="0,0,0,10">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*"/>
                                         <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
                                     <StackPanel>
-                                        <TextBlock Text="Автозапуск" FontSize="12" Foreground="#344054"/>
+                                        <TextBlock Text="Автозапуск" FontSize="12" Foreground="{DynamicResource BodyTextBrush}"/>
                                         <TextBlock Text="Запускать приложение вместе с Windows"
-                                                   FontSize="10" Foreground="#98A2B3"/>
+                                                   FontSize="10" Foreground="{DynamicResource MutedTextBrush}"/>
                                     </StackPanel>
-                                    <TextBlock Grid.Column="1" Text="Позже" FontSize="10"
-                                               Foreground="#98A2B3" VerticalAlignment="Center"/>
+                                    <CheckBox x:Name="AutoStartCheckBox" Grid.Column="1" VerticalAlignment="Center"
+                                              Checked="AutoStartCheckBox_Changed" Unchecked="AutoStartCheckBox_Changed"/>
                                 </Grid>
-                                <Border Height="1" Background="#EEF0F3" Margin="0,0,0,10"/>
+                                <Border Height="1" Background="{DynamicResource DividerBrush}" Margin="0,0,0,10"/>
                                 <Grid>
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*"/>
                                         <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
                                     <StackPanel>
-                                        <TextBlock Text="Режим запуска" FontSize="12" Foreground="#344054"/>
-                                        <TextBlock Text="Компактное мини-окно или обычное окно"
-                                                   FontSize="10" Foreground="#98A2B3"/>
+                                        <TextBlock Text="Режим запуска" FontSize="12" Foreground="{DynamicResource BodyTextBrush}"/>
+                                        <TextBlock Text="Какое окно показывать после запуска приложения"
+                                                   FontSize="10" Foreground="{DynamicResource MutedTextBrush}"/>
                                     </StackPanel>
-                                    <TextBlock Grid.Column="1" Text="Позже" FontSize="10"
-                                               Foreground="#98A2B3" VerticalAlignment="Center"/>
+                                    <ComboBox x:Name="StartupModeComboBox" Grid.Column="1" Width="142" Height="30"
+                                              VerticalAlignment="Center" SelectionChanged="StartupModeComboBox_SelectionChanged">
+                                        <ComboBoxItem Content="Компактное окно"/>
+                                        <ComboBoxItem Content="Большое окно"/>
+                                    </ComboBox>
                                 </Grid>
                             </StackPanel>
                         </Border>
 
-                        <Border Background="White" BorderBrush="#E6EAF0" BorderThickness="1"
-                                CornerRadius="12" Padding="14" Margin="0,0,0,10">
+                        <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                                BorderThickness="1" CornerRadius="12" Padding="14" Margin="0,0,0,10">
                             <StackPanel>
                                 <TextBlock Text="Внешний вид" FontSize="13" FontWeight="SemiBold"
-                                           Foreground="#344054" Margin="0,0,0,10"/>
+                                           Foreground="{DynamicResource BodyTextBrush}" Margin="0,0,0,10"/>
                                 <Grid>
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*"/>
                                         <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
                                     <StackPanel>
-                                        <TextBlock Text="Тема оформления" FontSize="12" Foreground="#344054"/>
-                                        <TextBlock Text="Автоматически, светлая или тёмная"
-                                                   FontSize="10" Foreground="#98A2B3"/>
+                                        <TextBlock Text="Тема оформления" FontSize="12" Foreground="{DynamicResource BodyTextBrush}"/>
+                                        <TextBlock Text="Автоматически по Windows, светлая или тёмная"
+                                                   FontSize="10" Foreground="{DynamicResource MutedTextBrush}"/>
                                     </StackPanel>
-                                    <TextBlock Grid.Column="1" Text="Позже" FontSize="10"
-                                               Foreground="#98A2B3" VerticalAlignment="Center"/>
+                                    <ComboBox x:Name="ThemeComboBox" Grid.Column="1" Width="142" Height="30"
+                                              VerticalAlignment="Center" SelectionChanged="ThemeComboBox_SelectionChanged">
+                                        <ComboBoxItem Content="Автоматически"/>
+                                        <ComboBoxItem Content="Светлая"/>
+                                        <ComboBoxItem Content="Тёмная"/>
+                                    </ComboBox>
                                 </Grid>
                             </StackPanel>
                         </Border>
 
-                        <Border Background="White" BorderBrush="#E6EAF0" BorderThickness="1"
-                                CornerRadius="12" Padding="14" Margin="0,0,0,10">
+                        <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                                BorderThickness="1" CornerRadius="12" Padding="14" Margin="0,0,0,10">
                             <StackPanel>
                                 <TextBlock Text="Данные приложения" FontSize="13" FontWeight="SemiBold"
-                                           Foreground="#344054" Margin="0,0,0,10"/>
-                                <Grid Margin="0,0,0,10">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
-                                    <StackPanel>
-                                        <TextBlock Text="Резервное копирование" FontSize="12" Foreground="#344054"/>
-                                        <TextBlock Text="Сохранение настроек и локальных данных"
-                                                   FontSize="10" Foreground="#98A2B3"/>
-                                    </StackPanel>
-                                    <TextBlock Grid.Column="1" Text="Позже" FontSize="10"
-                                               Foreground="#98A2B3" VerticalAlignment="Center"/>
-                                </Grid>
-                                <Border Height="1" Background="#EEF0F3" Margin="0,0,0,10"/>
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
-                                    <StackPanel>
-                                        <TextBlock Text="Восстановление" FontSize="12" Foreground="#344054"/>
-                                        <TextBlock Text="Восстановление из резервной копии"
-                                                   FontSize="10" Foreground="#98A2B3"/>
-                                    </StackPanel>
-                                    <TextBlock Grid.Column="1" Text="Позже" FontSize="10"
-                                               Foreground="#98A2B3" VerticalAlignment="Center"/>
-                                </Grid>
+                                           Foreground="{DynamicResource BodyTextBrush}" Margin="0,0,0,10"/>
+                                <TextBlock Text="Резервная копия включает настройки и локальную историю буфера обмена, в том числе файлы изображений."
+                                           FontSize="10" Foreground="{DynamicResource MutedTextBrush}"
+                                           TextWrapping="Wrap" Margin="0,0,0,10"/>
+                                <Button Content="Создать резервную копию" Style="{StaticResource PillButton}"
+                                        HorizontalAlignment="Stretch" Margin="0,0,0,8"
+                                        Click="CreateBackupButton_Click"/>
+                                <Button Content="Восстановить из копии" Style="{StaticResource PillButton}"
+                                        HorizontalAlignment="Stretch" Click="RestoreBackupButton_Click"/>
+                                <TextBlock Text="Перед восстановлением текущие данные сохраняются в отдельную резервную копию. Идентификаторы и сертификаты устройств сюда не входят."
+                                           FontSize="10" Foreground="{DynamicResource MutedTextBrush}"
+                                           TextWrapping="Wrap" Margin="0,10,0,0"/>
                             </StackPanel>
                         </Border>
 
-                        <Border Background="White" BorderBrush="#E6EAF0" BorderThickness="1"
-                                CornerRadius="12" Padding="14" Margin="0,0,0,10">
+                        <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                                BorderThickness="1" CornerRadius="12" Padding="14" Margin="0,0,0,10">
                             <StackPanel>
                                 <TextBlock Text="О приложении" FontSize="13" FontWeight="SemiBold"
-                                           Foreground="#344054" Margin="0,0,0,6"/>
+                                           Foreground="{DynamicResource BodyTextBrush}" Margin="0,0,0,6"/>
                                 <TextBlock Text="Clipboard Mini Bridge" FontSize="12"
-                                           Foreground="#475467"/>
+                                           Foreground="{DynamicResource PrimaryTextBrush}"/>
                                 <TextBlock Text="Лёгкий Windows-клиент синхронизации буфера обмена на основе KDE Connect."
-                                           FontSize="10" Foreground="#98A2B3" TextWrapping="Wrap"
-                                           Margin="0,4,0,0"/>
-                                <TextBlock Text="Исходный код: github.com/GrafKsander/clipboard-mini-bridge"
-                                           FontSize="10" Foreground="#2563EB" TextWrapping="Wrap"
-                                           Margin="0,8,0,0"/>
+                                           FontSize="10" Foreground="{DynamicResource MutedTextBrush}"
+                                           TextWrapping="Wrap" Margin="0,4,0,8"/>
+                                <Button Content="Открыть проект на GitHub" Style="{StaticResource PillButton}"
+                                        HorizontalAlignment="Left" Click="OpenGitHubButton_Click"/>
                             </StackPanel>
                         </Border>
-
-                        <TextBlock Text="Элементы настроек пока информационные: сохранение параметров, автозапуск, темы и резервное копирование будут подключены отдельными этапами."
-                                   FontSize="10" Foreground="#98A2B3" TextWrapping="Wrap"
-                                   Margin="2,0,2,8"/>
                     </StackPanel>
                 </ScrollViewer>
-            </Grid>
+            </Grid>     </Grid>
 
             <!-- Persistent three-section navigation -->
             <Border x:Name="NavigationPanel" Grid.Row="2" Grid.ColumnSpan="2" Background="White" CornerRadius="0,0,18,18"
-                    BorderBrush="#E6EAF0" BorderThickness="0,1,0,0" Padding="12,7">
+                    BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Padding="12,7">
                 <Grid x:Name="NavigationItemsGrid">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*"/>
@@ -519,8 +521,8 @@
                     </Grid.ColumnDefinitions>
 
                     <Button x:Name="BufferNavigationButton" Grid.Column="0"
-                            Style="{StaticResource NavigationButton}" Background="#EAF1FF"
-                            Foreground="#2457C5" Click="BufferNavigationButton_Click">
+                            Style="{StaticResource NavigationButton}" Background="{DynamicResource AccentSurfaceBrush}"
+                            Foreground="{DynamicResource AccentBrush}" Click="BufferNavigationButton_Click">
                         <StackPanel HorizontalAlignment="Center">
                             <TextBlock Text="▤" FontSize="19" HorizontalAlignment="Center"/>
                             <TextBlock Text="Буфер" FontSize="11" FontWeight="SemiBold"/>

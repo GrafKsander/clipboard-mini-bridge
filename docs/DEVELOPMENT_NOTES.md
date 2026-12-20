@@ -209,3 +209,11 @@ The first rerun used the corrected commit and exposed additional compile-time na
 - Added a working GitHub project link in About.
 - Device certificates and pairing identity are not included because the device identity/pairing subsystem has not yet been implemented.
 - These are source changes only. Build and Windows runtime checks are required for registry permissions, theme rendering, startup mode, backup creation, restore validation, and rollback behaviour.
+
+
+## Backup archive safety limits
+
+- Backup and restore are limited to 4 GiB of uncompressed application data so an archive created by this version is always within its own restore limit.
+- Individual history image files must be non-empty and no larger than the local 128 MiB image storage limit.
+- Restore checks that each image record references an included, correctly named image file before replacing current data.
+- ZIP archives contain clipboard contents and may therefore contain sensitive material. Users should store and transfer backup files accordingly.

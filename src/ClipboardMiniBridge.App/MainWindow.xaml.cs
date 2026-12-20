@@ -325,6 +325,9 @@ public partial class MainWindow : Window
             _settings = new AppSettings();
         }
 
+        Topmost = _settings.KeepOnTop;
+        UpdateTopmostButton();
+
         if (_settings.WindowLeft is double left && _settings.WindowTop is double top &&
             left >= SystemParameters.VirtualScreenLeft &&
             top >= SystemParameters.VirtualScreenTop &&
@@ -348,6 +351,7 @@ public partial class MainWindow : Window
         {
             _settings.WindowLeft = Left;
             _settings.WindowTop = Top;
+            _settings.KeepOnTop = Topmost;
             SettingsStore.Save(_settings);
         }
         catch
@@ -368,6 +372,27 @@ public partial class MainWindow : Window
     {
         SaveWindowSettings();
         Hide();
+    }
+
+    private void MinimizeButton_Click(object sender, RoutedEventArgs e)
+    {
+        WindowState = WindowState.Minimized;
+    }
+
+    private void TopmostButton_Click(object sender, RoutedEventArgs e)
+    {
+        Topmost = !Topmost;
+        _settings.KeepOnTop = Topmost;
+        UpdateTopmostButton();
+        SaveWindowSettings();
+    }
+
+    private void UpdateTopmostButton()
+    {
+        TopmostButton.Opacity = Topmost ? 1.0 : 0.58;
+        TopmostButton.ToolTip = Topmost
+            ? "Открепить от остальных окон"
+            : "Закрепить поверх остальных окон";
     }
 
     private void WindowModeButton_Click(object sender, RoutedEventArgs e)
@@ -426,6 +451,7 @@ public partial class MainWindow : Window
                 buttons[i].Padding = new Thickness(12, 12, 12, 12);
             }
 
+            MinimizeButton.Visibility = Visibility.Visible;
             WindowModeButton.Content = "⤡";
             WindowModeButton.ToolTip = "Вернуться в компактное окно";
         }
@@ -470,6 +496,7 @@ public partial class MainWindow : Window
                 buttons[i].Padding = new Thickness(4, 5, 4, 5);
             }
 
+            MinimizeButton.Visibility = Visibility.Collapsed;
             WindowModeButton.Content = "⤢";
             WindowModeButton.ToolTip = "Открыть обычное окно";
         }

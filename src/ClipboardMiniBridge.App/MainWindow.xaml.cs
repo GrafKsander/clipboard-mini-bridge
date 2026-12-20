@@ -1,4 +1,6 @@
+using System.ComponentModel;
 using System.Windows;
+using System.Windows.Input;
 using ClipboardMiniBridge.Models;
 using ClipboardMiniBridge.Services;
 
@@ -7,73 +9,147 @@ namespace ClipboardMiniBridge;
 public partial class MainWindow : Window
 {
     private AppSettings _settings = new();
+    private bool _allowClose;
 
     public MainWindow()
     {
         InitializeComponent();
-        LoadSettings();
+        LoadWindowSettings();
+        LocationChanged += (_, _) =>
+        {
+            if (WindowState == WindowState.Normal)
+            {
+                _settings.WindowLeft = Left;
+                _settings.WindowTop = Top;
+            }
+        };
     }
 
-    private void LoadSettings()
+    public bool AllowClose
+    {
+        get => _allowClose;
+        set => _allowClose = value;
+    }
+
+    private void LoadWindowSettings()
     {
         try
         {
             _settings = SettingsStore.Load();
-            var pluginSettings = _settings.DefaultDeviceSettings;
-
-            DeviceNameTextBox.Text = _settings.DeviceName;
-            TextPluginEnabledCheckBox.IsChecked = pluginSettings.TextPluginEnabled;
-            TextAutoShareCheckBox.IsChecked = pluginSettings.TextAutoShareEnabled;
-            TextSendPasswordsCheckBox.IsChecked = pluginSettings.SendPasswords;
-            ImagePluginEnabledCheckBox.IsChecked = pluginSettings.ImagePluginEnabled;
-            ImageAutoShareCheckBox.IsChecked = pluginSettings.ImageAutoShareEnabled;
-            MaxImageSizeTextBox.Text = pluginSettings.MaxImageSizeMB.ToString();
-            DataPathText.Text = SettingsStore.DataDirectory;
         }
-        catch (Exception exception)
+        catch
         {
-            FeedbackText.Text = "Не удалось загрузить настройки: " + exception.Message;
-            DataPathText.Text = SettingsStore.DataDirectory;
+            _settings = new AppSettings();
+        }
+
+        if (_settings.WindowLeft is double left && _settings.WindowTop is double top &&
+            left >= SystemParameters.VirtualScreenLeft &&
+            top >= SystemParameters.VirtualScreenTop &&
+            left < SystemParameters.VirtualScreenLeft + SystemParameters.VirtualScreenWidth - Width &&
+            top < SystemParameters.VirtualScreenTop + SystemParameters.VirtualScreenHeight - Height)
+        {
+            Left = left;
+            Top = top;
+        }
+        else
+        {
+            var area = SystemParameters.WorkArea;
+            Left = area.Right - Width - 24;
+            Top = area.Bottom - Height - 24;
         }
     }
 
-    private void SaveSettingsButton_Click(object sender, RoutedEventArgs e)
+    private void SaveWindowSettings()
     {
-        var normalizedName = AppSettings.NormalizeDeviceName(DeviceNameTextBox.Text);
-
-        if (string.IsNullOrWhiteSpace(normalizedName))
-        {
-            FeedbackText.Text = "Укажите имя устройства, содержащее хотя бы один допустимый символ.";
-            return;
-        }
-
-        if (!int.TryParse(MaxImageSizeTextBox.Text, out var maxImageSizeMB) ||
-            maxImageSizeMB is < 1 or > 128)
-        {
-            FeedbackText.Text = "Размер изображения должен быть целым числом от 1 до 128 МБ.";
-            MaxImageSizeTextBox.Focus();
-            MaxImageSizeTextBox.SelectAll();
-            return;
-        }
-
-        _settings.DeviceName = normalizedName;
-        var pluginSettings = _settings.DefaultDeviceSettings;
-        pluginSettings.TextPluginEnabled = TextPluginEnabledCheckBox.IsChecked == true;
-        pluginSettings.TextAutoShareEnabled = TextAutoShareCheckBox.IsChecked == true;
-        pluginSettings.SendPasswords = TextSendPasswordsCheckBox.IsChecked == true;
-        pluginSettings.ImagePluginEnabled = ImagePluginEnabledCheckBox.IsChecked == true;
-        pluginSettings.ImageAutoShareEnabled = ImageAutoShareCheckBox.IsChecked == true;
-        pluginSettings.MaxImageSizeMB = maxImageSizeMB;
-
         try
         {
+            _settings.WindowLeft = Left;
+            _settings.WindowTop = Top;
             SettingsStore.Save(_settings);
-            DeviceNameTextBox.Text = normalizedName;
-            FeedbackText.Text = "Настройки сохранены локально.";
         }
-        catch (Exception exception)
+        catch
         {
-            FeedbackText.Text = "Не удалось сохранить настройки: " + exception.Message;
+            // The clipboard panel should remain usable if settings storage is unavailable.
         }
+    }
+
+    private void TitleBar_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (e.ButtonState == MouseButtonState.Pressed)
+        {
+            DragMove();
+        }
+    }
+
+    private void SettingsButton_Click(object sender, RoutedEventArgs e)
+    {
+        var settingsWindow = new SettingsWindow { Owner = this };
+        settingsWindow.ShowDialog();
+        _settings = SettingsStore.Load();
+    }
+
+    private void HideButton_Click(object sender, RoutedEventArgs e)
+    {
+        SaveWindowSettings();
+        Hide();
+    }
+
+    private void MoreButton_Click(object sender, RoutedEventArgs e)
+    {
+        MessageBox.Show(
+            "Очистка станет доступна после подключения локальной истории. Она будет защищена подтверждением.",
+            "Буфер обмена",
+            MessageBoxButton.OK,
+            MessageBoxImage.Information);
+    }
+
+    private void AllItemsTab_Click(object sender, RoutedEventArgs e) =>
+        SetActiveTab(AllItemsTab, PinnedItemsTab);
+
+    private void PinnedItemsTab_Click(object sender, RoutedEventArgs e) =>
+        SetActiveTab(PinnedItemsTab, AllItemsTab);
+
+    private void AllFilterButton_Click(object sender, RoutedEventArgs e) =>
+        SetActiveFilter(AllFilterButton);
+
+    private void TextFilterButton_Click(object sender, RoutedEventArgs e) =>
+        SetActiveFilter(TextFilterButton);
+
+    private void ImageFilterButton_Click(object sender, RoutedEventArgs e) =>
+        SetActiveFilter(ImageFilterButton);
+
+    private static void SetActiveTab(System.Windows.Controls.Button active, System.Windows.Controls.Button inactive)
+    {
+        active.Background = System.Windows.Media.Brushes.White;
+        active.Foreground = new System.Windows.Media.SolidColorBrush(
+            (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString("#2457C5"));
+        inactive.Background = new System.Windows.Media.SolidColorBrush(
+            (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString("#F2F4F7"));
+        inactive.Foreground = new System.Windows.Media.SolidColorBrush(
+            (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString("#344054"));
+    }
+
+    private void SetActiveFilter(System.Windows.Controls.Button active)
+    {
+        foreach (var button in new[] { AllFilterButton, TextFilterButton, ImageFilterButton })
+        {
+            button.Background = button == active
+                ? new System.Windows.Media.SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString("#E4E7EC"))
+                : new System.Windows.Media.SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString("#F2F4F7"));
+        }
+    }
+
+    protected override void OnClosing(CancelEventArgs e)
+    {
+        if (!_allowClose)
+        {
+            e.Cancel = true;
+            SaveWindowSettings();
+            Hide();
+            return;
+        }
+
+        SaveWindowSettings();
+        base.OnClosing(e);
     }
 }

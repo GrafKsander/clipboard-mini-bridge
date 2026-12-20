@@ -157,7 +157,7 @@
                 <ScrollViewer Grid.Row="2" Margin="16,4,16,12"
                               VerticalScrollBarVisibility="Auto"
                               HorizontalScrollBarVisibility="Disabled">
-                    <Grid MinHeight="260">
+                    <Grid MinHeight="{Binding ViewportHeight, RelativeSource={RelativeSource AncestorType=ScrollViewer}}">
                         <Border Background="White" BorderBrush="#E6EAF0" BorderThickness="1" CornerRadius="12">
                             <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center"
                                         Margin="26" MaxWidth="420">
@@ -171,9 +171,6 @@
                                 <TextBlock Text="Здесь будут появляться скопированные тексты и изображения. История хранится локально на этом компьютере."
                                            TextWrapping="Wrap" TextAlignment="Center" FontSize="11"
                                            Foreground="#98A2B3" Margin="0,8,0,0"/>
-                                <TextBlock Text="Сбор истории подключим отдельным этапом."
-                                           FontSize="10" Foreground="#98A2B3"
-                                           HorizontalAlignment="Center" Margin="0,10,0,0"/>
                             </StackPanel>
                         </Border>
                     </Grid>

@@ -414,7 +414,7 @@
                                                        Margin="0,8,8,8"/>
 
                                             <Button Grid.Row="1" Grid.Column="1" Grid.RowSpan="2"
-                                                    Width="32" Height="32" Content="×"
+                                                    Width="32" Height="32"
                                                     HorizontalAlignment="Right" VerticalAlignment="Center"
                                                     Background="Transparent" BorderThickness="0"
                                                     Foreground="{DynamicResource SecondaryTextBrush}" FontSize="23"

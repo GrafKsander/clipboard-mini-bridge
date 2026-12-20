@@ -19,7 +19,7 @@
 
 - [x] Keep the compact window fixed-size and draggable; do not add user resizing.
 - [x] Header: “Буфер обмена” and small app name on the left; toggle between compact and expanded layouts, plus hide-to-tray on the right.
-- [ ] Keep “Все” and “Закреплённые” history tabs and provide a visible “Очистить” action. The tabs are currently visual controls; clear remains disabled until local history exists.
+- [x] Add “Все” and “Закреплённые” history tabs and a visible “Очистить” action. The tabs are currently visual controls; clear remains disabled until local history exists.
 - [ ] “Очистить” clears the entire local history only after a confirmation prompt. Warn that pinned entries are also cleared.
 - [ ] Keep filters “Все”, “Текст”, “Изображения”. “Все” displays text and image records; the other filters restrict the list to the chosen content type. The current controls update selection styling only.
 - [ ] Show history as separate compact cards below the filters (the content region is now scrollable and ready for the list).
@@ -37,7 +37,7 @@
 
 ### Devices section
 
-- [ ] Show two collapsible categories: “Подключённые устройства” and “Доступные устройства”.
+- [x] Show two collapsible categories: “Подключённые устройства” and “Доступные устройства” with truthful empty states; discovery and real device cards remain pending.
 - [ ] Connected peers appear as compact device cards/tabs showing their device name and a manual “Отправить буфер обмена” action. The action sends the current Windows clipboard to that peer directly from its card, without opening device details.
 - [ ] Selecting the device name/card opens its details.
 - [ ] Device plugin preferences are stored separately per peer, keyed by stable KDE Connect device ID.

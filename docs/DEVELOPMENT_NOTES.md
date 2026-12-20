@@ -41,7 +41,7 @@ This specification supersedes the earlier prototype arrangement in which a gear 
 - The old header gear/settings shortcut and the top-level “Отправить сейчас” status row have been removed.
 - The header contains the app title, a working compact/expanded mode toggle, and the existing hide-to-tray control.
 - The persistent bottom navigation switches among Buffer, Devices and Settings sections.
-- The Buffer section retains the All/Pinned tabs and All/Text/Images filter controls. They currently change visual selection only; actual filtering awaits local history storage.
+- The Buffer section retains the All/Pinned tabs and All/Text/Images filter controls. They currently change visual selection only; actual filtering awaits local history storage. The content area is scrollable and prepared for future history cards.
 - A visible “Очистить” button is present but disabled while there are no history records and no history backend. Do not present it as a working action yet.
 - Devices now has collapsible “Подключённые устройства” and “Доступные устройства” groups with explicit empty states. Counts remain zero placeholders because discovery is not implemented; no fake peers are shown.
 - Settings now has grouped visual sections for app behaviour, appearance, data backup/restore and About. Rows marked “Позже” are informational only; no controls falsely imply that auto-start, theme, startup mode or backup are functional.
@@ -102,7 +102,7 @@ Last inspected commit before this UI implementation: `b91dfb83be4e1731f57c1b364c
 - Local clipboard capture/history storage and history item actions are not implemented; the panel shows an empty state rather than fabricated entries.
 - Discovery, TLS, pairing, packet transport and clipboard synchronization are not implemented.
 - Expanded mode uses a left-side navigation rail and the same content sections as compact mode. Switching modes preserves the selected section; the compact mode returns to fixed dimensions.
-- The compact/expanded layout changes have not yet been built or launched on Windows. Do not treat source edits as compile or runtime validation.
+- The latest Buffer scroll-area and Devices/Settings layout changes have not yet been built or launched on Windows. Do not treat source edits as compile or runtime validation.
 
 ## Defaults and limits
 

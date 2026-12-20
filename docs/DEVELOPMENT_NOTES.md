@@ -26,7 +26,7 @@ This specification supersedes the earlier prototype arrangement in which a gear 
 - Header left: “Буфер обмена” with the application name in smaller text below.
 - Header right: a control to open/switch to the ordinary (expanded) application window, and a close control that hides the app to the system tray.
 - Closing the compact window must not terminate the process. The tray provides reopen and explicit Exit.
-- The expand control is present in the current compact UI but disabled until the ordinary window is implemented.
+- The expand control switches between compact and expanded layouts; both layouts share the same sections and navigation state.
 
 ### Bottom navigation
 
@@ -41,12 +41,12 @@ This specification supersedes the earlier prototype arrangement in which a gear 
 - The old header gear/settings shortcut and the top-level “Отправить сейчас” status row have been removed.
 - The header contains the app title, a working compact/expanded mode toggle, and the existing hide-to-tray control.
 - The persistent bottom navigation switches among Buffer, Devices and Settings sections.
-- The Buffer section retains the All/Pinned tabs and All/Text/Images filter controls. They currently change visual selection only; actual filtering awaits local history storage. The content area is scrollable and prepared for future history cards.
+- The Buffer section retains the All/Pinned tabs and All/Text/Images filter controls. They currently change visual selection only; actual filtering awaits local history storage. The scrollable content area fills the available viewport for a centered empty state and is prepared for future history cards.
 - A visible “Очистить” button is present but disabled while there are no history records and no history backend. Do not present it as a working action yet.
 - Devices now has collapsible “Подключённые устройства” and “Доступные устройства” groups with explicit empty states. Counts remain zero placeholders because discovery is not implemented; no fake peers are shown.
 - Settings now has grouped visual sections for app behaviour, appearance, data backup/restore and About. Rows marked “Позже” are informational only; no controls falsely imply that auto-start, theme, startup mode or backup are functional.
 - Per-device cards/details, discovery, pairing and real global-setting services remain unimplemented.
-- The empty-history state remains; no fake clipboard entries are generated.
+- The empty-history state remains user-facing and contains no development-stage messaging; no fake clipboard entries are generated.
 - Fixed dimensions, drag movement, saved position, close-to-tray behaviour and explicit tray Exit are preserved in the code path.
 
 ### Clipboard section

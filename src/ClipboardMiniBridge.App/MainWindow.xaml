@@ -483,7 +483,8 @@
                                 <DockPanel LastChildFill="True">
                                     <TextBlock Text="Подключённые устройства" FontSize="13"
                                                FontWeight="SemiBold" Foreground="{DynamicResource BodyTextBrush}"/>
-                                    <TextBlock Text="0" DockPanel.Dock="Right" Foreground="{DynamicResource MutedTextBrush}"
+                                    <TextBlock x:Name="ConnectedDevicesCountText" Text="0" DockPanel.Dock="Right"
+                                               Foreground="{DynamicResource MutedTextBrush}"
                                                FontSize="11" Margin="8,0,2,0"/>
                                 </DockPanel>
                             </Expander.Header>

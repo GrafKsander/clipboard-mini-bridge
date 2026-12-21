@@ -485,11 +485,30 @@ public partial class MainWindow : Window
             return;
         }
 
-        if (card.DataContext is ClipboardHistoryItemViewModel item &&
-            item.Entry.ContentType == ClipboardContentType.Text &&
-            item.Entry.TextContent is not null)
+        if (card.DataContext is ClipboardHistoryItemViewModel item)
         {
-            SendTextToEnabledPeers(item.Entry.TextContent, item.Entry.IsSensitive);
+            if (item.Entry.ContentType == ClipboardContentType.Text &&
+                item.Entry.TextContent is not null)
+            {
+                SendTextToEnabledPeers(item.Entry.TextContent, item.Entry.IsSensitive);
+            }
+            else if (item.Entry.ContentType == ClipboardContentType.Image &&
+                     _historyStore is not null)
+            {
+                var imagePath = _historyStore.GetImagePath(item.Entry);
+                if (imagePath is not null && File.Exists(imagePath))
+                {
+                    try
+                    {
+                        SendImageToEnabledPeers(File.ReadAllBytes(imagePath), automatic: false);
+                    }
+                    catch (Exception exception) when (
+                        exception is IOException or UnauthorizedAccessException)
+                    {
+                        DiscoveryDiagnosticLog.Record($"Could not send image history item: {exception.Message}");
+                    }
+                }
+            }
         }
 
         var pulse = new DoubleAnimation

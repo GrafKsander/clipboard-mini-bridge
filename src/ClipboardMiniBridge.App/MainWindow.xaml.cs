@@ -92,13 +92,25 @@ public partial class MainWindow : Window
             System.Windows.Application.Current is App app &&
             app.DeviceIdentity is not null)
         {
-            _deviceDiscovery = new DeviceDiscoveryService(app.DeviceIdentity);
-            _deviceDiscovery.DeviceDiscovered += OnDeviceDiscovered;
-            _deviceDiscovery.DeviceUnavailable += OnDeviceUnavailable;
-            _deviceDiscovery.StatusChanged += OnDiscoveryStatusChanged;
-            _deviceDiscovery.PairingRequestReceived += OnPairingRequestReceived;
-            _deviceDiscovery.PairingStateChanged += OnPairingStateChanged;
-            _deviceDiscovery.Start();
+            try
+            {
+                _deviceDiscovery = new DeviceDiscoveryService(app.DeviceIdentity);
+                _deviceDiscovery.DeviceDiscovered += OnDeviceDiscovered;
+                _deviceDiscovery.DeviceUnavailable += OnDeviceUnavailable;
+                _deviceDiscovery.StatusChanged += OnDiscoveryStatusChanged;
+                _deviceDiscovery.PairingRequestReceived += OnPairingRequestReceived;
+                _deviceDiscovery.PairingStateChanged += OnPairingStateChanged;
+                _deviceDiscovery.Start();
+            }
+            catch (Exception exception)
+            {
+                MessageBox.Show(
+                    this,
+                    $"Не удалось загрузить список доверенных устройств. Существующие данные не изменены.\\n\\n{exception.Message}",
+                    "Clipboard Mini Bridge — сопряжение",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+            }
         }
     }
 

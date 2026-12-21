@@ -270,7 +270,7 @@ internal sealed class DeviceDiscoveryService : IDisposable
         }
         catch (Exception exception)
         {
-            DiscoveryDiagnosticLog.Record($"TCP/TLS discovery failed for {client.Client.RemoteEndPoint}: {exception.GetType().Name}: {exception.Message}");
+            DiscoveryDiagnosticLog.Record($"TCP/TLS discovery failed for {client.Client.RemoteEndPoint}: {exception}");
             Debug.WriteLine($"KDE Connect peer handshake ended: {exception}");
         }
         finally

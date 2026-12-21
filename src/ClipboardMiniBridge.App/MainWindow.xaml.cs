@@ -87,7 +87,7 @@ public partial class MainWindow : Window
         _clipboardCapture?.Start();
 
         if (_deviceDiscovery is null &&
-            Application.Current is App app &&
+            System.Windows.Application.Current is App app &&
             app.DeviceIdentity is not null)
         {
             _deviceDiscovery = new DeviceDiscoveryService(app.DeviceIdentity);

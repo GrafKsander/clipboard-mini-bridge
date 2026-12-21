@@ -484,10 +484,13 @@ internal sealed class DeviceDiscoveryService : IDisposable
 
     private bool IsPeerConnectedOrConnecting(string deviceId)
     {
+        bool isConnected;
         lock (_peersLock)
         {
-            if (_peers.ContainsKey(deviceId)) return true;
+            isConnected = _peers.ContainsKey(deviceId);
         }
+
+        if (isConnected) return true;
 
         lock (_outboundLock)
         {
@@ -552,9 +555,15 @@ internal sealed class DeviceDiscoveryService : IDisposable
         {
             if (!_knownPeers.TryGetValue(deviceId, out var peer)) return;
 
+            var delay = peer.ReconnectDelay;
+            var nextDelay = delay >= MaximumReconnectDelay
+                ? MaximumReconnectDelay
+                : TimeSpan.FromTicks(Math.Min(delay.Ticks * 2, MaximumReconnectDelay.Ticks));
+
             _knownPeers[deviceId] = peer with
             {
-                NextReconnectAt = DateTimeOffset.UtcNow + peer.ReconnectDelay
+                NextReconnectAt = DateTimeOffset.UtcNow + delay,
+                ReconnectDelay = nextDelay
             };
         }
     }

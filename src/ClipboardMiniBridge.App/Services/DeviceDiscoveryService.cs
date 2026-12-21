@@ -222,6 +222,7 @@ internal sealed class DeviceDiscoveryService : IDisposable
     {
         lock (session.SyncRoot)
         {
+            if (session.PairingState == PairingState.Paired) return;
             CancelPairingTimeout(session);
             session.PairingState = PairingState.NotPaired;
         }

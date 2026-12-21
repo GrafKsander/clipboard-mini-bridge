@@ -15,8 +15,8 @@ namespace ClipboardMiniBridge.Services;
 
 /// <summary>
 /// Discovers KDE Connect peers using the same UDP broadcast and TCP/TLS identity
-/// exchange as the Android LAN provider. Unknown peers are displayed only as
-/// available devices; this service never pairs or trusts them.
+/// exchange as the Android LAN provider. Unknown peers remain provisional until
+/// the KDE Connect pairing exchange completes and their certificate is pinned.
 /// </summary>
 internal sealed class DeviceDiscoveryService : IDisposable
 {
@@ -118,8 +118,20 @@ internal sealed class DeviceDiscoveryService : IDisposable
 
         _trustedDevices.Remove(deviceId);
         session.Device = session.Device with { IsPaired = false };
-        _ = SendPacketAsync(session, PairingProtocol.CreatePacket(pair: false));
+        _ = SendUnpairPacketAsync(session);
         PairingStateChanged?.Invoke(session.Device, false);
+    }
+
+    private async Task SendUnpairPacketAsync(PeerSession session)
+    {
+        try
+        {
+            await SendPacketAsync(session, PairingProtocol.CreatePacket(pair: false));
+        }
+        catch (Exception exception)
+        {
+            DiscoveryDiagnosticLog.Record($"Failed to send unpair packet to '{session.Device.Name}': {exception.Message}");
+        }
     }
 
     private PeerSession? GetSession(string deviceId)
@@ -155,7 +167,7 @@ internal sealed class DeviceDiscoveryService : IDisposable
         try
         {
             await SendPacketAsync(session, PairingProtocol.CreatePacket(pair: true));
-            CompletePairing(session);
+            await CompletePairingAsync(session);
         }
         catch (Exception exception)
         {
@@ -177,7 +189,7 @@ internal sealed class DeviceDiscoveryService : IDisposable
         catch (Exception exception) { DiscoveryDiagnosticLog.Record($"Failed to reject pairing request: {exception.Message}"); }
     }
 
-    private void CompletePairing(PeerSession session)
+    private async Task CompletePairingAsync(PeerSession session)
     {
         lock (session.SyncRoot)
         {
@@ -185,7 +197,20 @@ internal sealed class DeviceDiscoveryService : IDisposable
             session.PairingState = PairingState.Paired;
         }
 
-        _trustedDevices.Save(session.Device);
+        try
+        {
+            _trustedDevices.Save(session.Device);
+        }
+        catch (Exception exception)
+        {
+            DiscoveryDiagnosticLog.Record($"Could not persist trusted certificate for '{session.Device.Name}': {exception}");
+            lock (session.SyncRoot) session.PairingState = PairingState.NotPaired;
+            session.Device = session.Device with { IsPaired = false };
+            await SendUnpairPacketAsync(session);
+            PairingStateChanged?.Invoke(session.Device, false);
+            return;
+        }
+
         session.Device = session.Device with { IsPaired = true };
         DiscoveryDiagnosticLog.Record($"Pairing completed with '{session.Device.Name}' ({session.Device.DeviceId}); certificate pinned.");
         PairingStateChanged?.Invoke(session.Device, true);
@@ -678,7 +703,7 @@ internal sealed class DeviceDiscoveryService : IDisposable
         }
         else if (completed)
         {
-            CompletePairing(session);
+            await CompletePairingAsync(session);
         }
     }
 

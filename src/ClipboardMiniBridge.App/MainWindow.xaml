@@ -839,19 +839,17 @@
                             <StackPanel>
                                 <TextBlock Text="Поведение приложения" FontSize="13" FontWeight="SemiBold"
                                            Foreground="{DynamicResource BodyTextBrush}" Margin="0,0,0,10"/>
-                                <Grid Margin="0,0,0,10">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
+                                <CheckBox x:Name="AutoStartCheckBox"
+                                          Style="{StaticResource MaterialOptionCheckBox}"
+                                          HorizontalAlignment="Stretch" Margin="0,0,0,10"
+                                          Checked="AutoStartCheckBox_Changed" Unchecked="AutoStartCheckBox_Changed">
                                     <StackPanel>
-                                        <TextBlock Text="Автозапуск" FontSize="12" Foreground="{DynamicResource BodyTextBrush}"/>
+                                        <TextBlock Text="Автозапуск" FontSize="12"
+                                                   Foreground="{DynamicResource BodyTextBrush}"/>
                                         <TextBlock Text="Запускать приложение вместе с Windows"
                                                    FontSize="10" Foreground="{DynamicResource MutedTextBrush}"/>
                                     </StackPanel>
-                                    <CheckBox x:Name="AutoStartCheckBox" Grid.Column="1" VerticalAlignment="Center"
-                                              Checked="AutoStartCheckBox_Changed" Unchecked="AutoStartCheckBox_Changed"/>
-                                </Grid>
+                                </CheckBox>
                                 <Border Height="1" Background="{DynamicResource DividerBrush}" Margin="0,0,0,10"/>
                                 <Grid>
                                     <Grid.ColumnDefinitions>

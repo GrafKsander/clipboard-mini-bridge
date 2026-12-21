@@ -211,6 +211,33 @@ internal sealed class DeviceDiscoveryService : IDisposable
                 {
                     TargetHost = plainIdentity.DeviceId,
                     ClientCertificates = new X509CertificateCollection { _identity.Certificate },
+                    // Android requests a client certificate while it is the TLS server
+                    // for an unpaired peer. Schannel may otherwise decline to send the
+                    // certificate when the server's acceptable-issuer list is empty.
+                    // KDE Connect uses self-signed device certificates, so select our
+                    // already-persisted identity explicitly instead of relying on issuer
+                    // matching or silently completing TLS without a peer certificate.
+                    LocalCertificateSelectionCallback = (_, _, localCertificates, _, _) =>
+                    {
+                        var selected = localCertificates
+                            .OfType<X509Certificate2>()
+                            .FirstOrDefault(certificate =>
+                                string.Equals(
+                                    certificate.Thumbprint,
+                                    _identity.Certificate.Thumbprint,
+                                    StringComparison.OrdinalIgnoreCase));
+
+                        if (selected is null)
+                        {
+                            DiscoveryDiagnosticLog.Record(
+                                "TLS client-certificate selection callback did not find the persisted Mini Bridge certificate.");
+                            return _identity.Certificate;
+                        }
+
+                        DiscoveryDiagnosticLog.Record(
+                            $"Selected Mini Bridge client certificate for TLS authentication (SHA256={Convert.ToHexString(SHA256.HashData(selected.RawData))}).");
+                        return selected;
+                    },
                     EnabledSslProtocols = SslProtocols.Tls12,
                     CertificateRevocationCheckMode = X509RevocationMode.NoCheck
                 },

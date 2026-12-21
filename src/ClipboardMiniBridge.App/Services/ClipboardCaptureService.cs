@@ -163,10 +163,12 @@ internal sealed class ClipboardCaptureService : IDisposable
         var sequenceAfter = GetClipboardSequenceNumber();
         if (captured is null)
         {
+            var formatSummary = GetClipboardFormatSummary();
             DiscoveryDiagnosticLog.Record(
-                $"Clipboard capture result=null: event={eventId}, notificationSequence={notificationSequence}, " +
-                $"sequenceBefore={sequenceBefore}, sequenceAfter={sequenceAfter}, " +
-                $"sequenceStable={sequenceBefore == sequenceAfter}. Existing reset behavior retained for diagnostics.");
+                $"Clipboard capture result=unsupported-or-empty: event={eventId}, notificationSequence={notificationSequence}, " +
+                $"sequenceBefore={sequenceBefore}, sequenceAfter={GetClipboardSequenceNumber()}, " +
+                $"sequenceStable={sequenceBefore == sequenceAfter}, formats={formatSummary}. " +
+                "Existing reset behavior retained for diagnostics.");
             _lastObservedFingerprint = null;
             _lastProgrammaticFingerprint = null;
             _currentText = null;
@@ -333,6 +335,22 @@ internal sealed class ClipboardCaptureService : IDisposable
         }
 
         return null;
+    }
+
+    private static string GetClipboardFormatSummary()
+    {
+        try
+        {
+            var formats = Clipboard.GetDataObject()?.GetFormats();
+            return formats is null || formats.Length == 0
+                ? "none"
+                : string.Join(",", formats.Take(16));
+        }
+        catch (Exception exception) when (
+            exception is ExternalException or InvalidOperationException or IOException)
+        {
+            return $"unavailable:{exception.GetType().Name}";
+        }
     }
 
     private static bool IsClipboardContentSensitive()

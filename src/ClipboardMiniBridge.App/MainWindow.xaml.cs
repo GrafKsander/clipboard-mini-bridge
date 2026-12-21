@@ -455,7 +455,7 @@ public partial class MainWindow : Window
             if (item.Entry.ContentType == ClipboardContentType.Text &&
                 item.Entry.TextContent is not null)
             {
-                _clipboardCapture.SetText(item.Entry.TextContent);
+                _clipboardCapture.SetText(item.Entry.TextContent, isSensitive: item.Entry.IsSensitive);
                 return true;
             }
 
@@ -1254,12 +1254,13 @@ public partial class MainWindow : Window
             return;
         }
 
-        var connectedIds = _connectedDevices
+        var onlineIds = _connectedDevices
+            .Concat(_availableDevices)
             .Select(device => device.DeviceId)
             .ToHashSet(StringComparer.Ordinal);
 
         foreach (var record in _deviceDiscovery.GetTrustedDevices()
-                     .Where(record => !connectedIds.Contains(record.DeviceId))
+                     .Where(record => !onlineIds.Contains(record.DeviceId))
                      .OrderBy(record => record.Name, StringComparer.CurrentCultureIgnoreCase))
         {
             _savedDevices.Add(record);

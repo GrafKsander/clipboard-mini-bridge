@@ -26,7 +26,8 @@ internal sealed record CapturedClipboardContent(
     string? PngFingerprint = null,
     string? PixelFingerprint = null,
     bool MatchesLastObserved = false,
-    bool MatchesLastProgrammatic = false);
+    bool MatchesLastProgrammatic = false,
+    string? OwnWriteMarker = null);
 
 /// <summary>
 /// Receives native WM_CLIPBOARDUPDATE notifications. It does not poll the clipboard.
@@ -35,6 +36,7 @@ internal sealed record CapturedClipboardContent(
 internal sealed class ClipboardCaptureService : IDisposable
 {
     private const int WmClipboardUpdate = 0x031D;
+    private const string OwnWriteClipboardFormat = "ClipboardMiniBridge.ImageWrite.v1";
 
     private readonly Window _window;
     private readonly Dispatcher _dispatcher;
@@ -44,6 +46,7 @@ internal sealed class ClipboardCaptureService : IDisposable
     private long _notificationCounter;
     private string? _lastObservedFingerprint;
     private string? _lastProgrammaticFingerprint;
+    private string? _lastProgrammaticImageWriteToken;
     private string? _currentText;
     private long _currentTextTimestampUnixMs;
     private bool _currentTextIsSensitive;
@@ -161,6 +164,15 @@ internal sealed class ClipboardCaptureService : IDisposable
         }
 
         var sequenceAfter = GetClipboardSequenceNumber();
+        if (sequenceBefore != sequenceAfter ||
+            (notificationSequence != 0 && notificationSequence != sequenceBefore))
+        {
+            DiscoveryDiagnosticLog.Record(
+                $"Clipboard capture discarded as stale/unstable: event={eventId}, " +
+                $"notificationSequence={notificationSequence}, sequenceBefore={sequenceBefore}, sequenceAfter={sequenceAfter}.");
+            return;
+        }
+
         if (captured is null)
         {
             var formatSummary = GetClipboardFormatSummary();
@@ -168,14 +180,21 @@ internal sealed class ClipboardCaptureService : IDisposable
             DiscoveryDiagnosticLog.Record(
                 $"Clipboard capture result=unsupported-or-empty: event={eventId}, notificationSequence={notificationSequence}, " +
                 $"sequenceBefore={sequenceBefore}, sequenceAfter={sequenceAfterFormats}, " +
-                $"sequenceStable={sequenceBefore == sequenceAfterFormats}, formats={formatSummary}. " +
-                "Existing reset behavior retained for diagnostics.");
-            _lastObservedFingerprint = null;
-            _lastProgrammaticFingerprint = null;
-            _currentText = null;
-            _currentTextTimestampUnixMs = 0;
-            _currentTextIsSensitive = false;
-            _currentImagePng = null;
+                $"sequenceStable={sequenceBefore == sequenceAfterFormats}, formats={formatSummary}.");
+
+            // A genuinely observed unsupported clipboard format ends the consecutive-content run.
+            // An empty clipboard or a temporarily unavailable read does not.
+            if (!string.Equals(formatSummary, "none", StringComparison.Ordinal) &&
+                !formatSummary.StartsWith("unavailable:", StringComparison.Ordinal))
+            {
+                _lastObservedFingerprint = null;
+                _lastProgrammaticFingerprint = null;
+                _lastProgrammaticImageWriteToken = null;
+                _currentText = null;
+                _currentTextTimestampUnixMs = 0;
+                _currentTextIsSensitive = false;
+                _currentImagePng = null;
+            }
             return;
         }
 
@@ -201,6 +220,16 @@ internal sealed class ClipboardCaptureService : IDisposable
             $"pngSha256={captured.PngFingerprint ?? "n/a"}, pixelSha256={captured.PixelFingerprint ?? "n/a"}, " +
             $"matchesLastObserved={matchesObserved}, matchesLastProgrammatic={matchesProgrammatic}.");
 
+        if (captured.OwnWriteMarker is not null &&
+            string.Equals(captured.OwnWriteMarker, _lastProgrammaticImageWriteToken, StringComparison.Ordinal))
+        {
+            DiscoveryDiagnosticLog.Record($"Clipboard capture suppressed by own-write marker: event={eventId}.");
+            _lastObservedFingerprint = captured.Fingerprint;
+            _lastProgrammaticImageWriteToken = null;
+            _lastProgrammaticFingerprint = null;
+            return;
+        }
+
         if (matchesObserved)
         {
             DiscoveryDiagnosticLog.Record($"Clipboard capture suppressed by existing fingerprint check: event={eventId}.");
@@ -213,10 +242,12 @@ internal sealed class ClipboardCaptureService : IDisposable
         {
             DiscoveryDiagnosticLog.Record($"Clipboard capture suppressed as programmatic echo: event={eventId}.");
             _lastProgrammaticFingerprint = null;
+            _lastProgrammaticImageWriteToken = null;
             return;
         }
 
         _lastProgrammaticFingerprint = null;
+        _lastProgrammaticImageWriteToken = null;
         DiscoveryDiagnosticLog.Record($"Clipboard capture accepted: event={eventId}.");
         _currentText = captured.Text;
         _currentTextTimestampUnixMs = captured.Text is null ? 0 : captured.TimestampUnixMs;
@@ -262,9 +293,27 @@ internal sealed class ClipboardCaptureService : IDisposable
         bitmap.EndInit();
         bitmap.Freeze();
 
-        Clipboard.SetImage(bitmap);
+        var writeToken = Guid.NewGuid().ToString("N");
+        var dataObject = new DataObject();
+        dataObject.SetImage(bitmap);
+        dataObject.SetData(OwnWriteClipboardFormat, writeToken, autoConvert: false);
+        Clipboard.SetDataObject(dataObject, copy: true);
+
         _currentImagePng = EncodePng(bitmap);
-        _lastProgrammaticFingerprint = CreateImageFingerprint(_currentImagePng);
+        try
+        {
+            _lastProgrammaticFingerprint = CreatePixelFingerprint(bitmap);
+        }
+        catch (Exception exception) when (
+            exception is ArgumentException or ExternalException or InvalidOperationException or
+            NotSupportedException or OverflowException)
+        {
+            _lastProgrammaticFingerprint = CreateImageFingerprint(_currentImagePng);
+            DiscoveryDiagnosticLog.Record(
+                $"Programmatic image pixel fingerprint unavailable: {exception.GetType().Name}: {exception.Message}.");
+        }
+        _lastProgrammaticImageWriteToken = writeToken;
+        DiscoveryDiagnosticLog.Record("Programmatic image clipboard write completed with a private origin marker.");
         _currentText = null;
         _currentTextTimestampUnixMs = 0;
         _currentTextIsSensitive = false;
@@ -282,6 +331,11 @@ internal sealed class ClipboardCaptureService : IDisposable
     {
         // Prefer an image if the clipboard data object exposes both an image and
         // descriptive text; this avoids recording an image's incidental text twice.
+        var clipboardData = Clipboard.GetDataObject();
+        var ownWriteMarker = clipboardData?.GetDataPresent(OwnWriteClipboardFormat, autoConvert: false) == true
+            ? clipboardData.GetData(OwnWriteClipboardFormat, autoConvert: false) as string
+            : null;
+
         if (Clipboard.ContainsImage())
         {
             var bitmap = Clipboard.GetImage();
@@ -310,14 +364,15 @@ internal sealed class ClipboardCaptureService : IDisposable
                 }
 
                 return new CapturedClipboardContent(
-                    pngFingerprint,
+                    pixelFingerprint ?? pngFingerprint,
                     null,
                     png,
                     TimestampUnixMs: DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
                     ImageWidth: bitmap.PixelWidth,
                     ImageHeight: bitmap.PixelHeight,
                     PngFingerprint: pngFingerprint,
-                    PixelFingerprint: pixelFingerprint);
+                    PixelFingerprint: pixelFingerprint,
+                    OwnWriteMarker: ownWriteMarker);
             }
         }
 

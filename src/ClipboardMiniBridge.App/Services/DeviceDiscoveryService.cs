@@ -191,11 +191,15 @@ internal sealed class DeviceDiscoveryService : IDisposable
                 leaveInnerStreamOpen: true,
                 (_, certificate, _, _) => certificate is not null);
 
-            await sslStream.AuthenticateAsServerAsync(
-                new SslServerAuthenticationOptions
+            // KDE Connect deliberately inverts TLS roles relative to TCP roles:
+            // Android initiated this TCP connection, so Android is the TLS server.
+            // We authenticate as the TLS client and provide our persistent certificate
+            // when Android requests the client certificate.
+            await sslStream.AuthenticateAsClientAsync(
+                new SslClientAuthenticationOptions
                 {
-                    ServerCertificate = _identity.Certificate,
-                    ClientCertificateRequired = true,
+                    TargetHost = plainIdentity.DeviceId,
+                    ClientCertificates = new X509CertificateCollection { _identity.Certificate },
                     EnabledSslProtocols = SslProtocols.Tls12,
                     CertificateRevocationCheckMode = X509RevocationMode.NoCheck
                 },

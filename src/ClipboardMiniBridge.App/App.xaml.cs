@@ -11,10 +11,27 @@ public partial class App : Application
 {
     private Forms.NotifyIcon? _trayIcon;
 
+    internal Services.DeviceIdentity? DeviceIdentity { get; private set; }
+
     protected override void OnStartup(StartupEventArgs e)
     {
         ShutdownMode = System.Windows.ShutdownMode.OnExplicitShutdown;
         base.OnStartup(e);
+
+        try
+        {
+            DeviceIdentity = Services.DeviceIdentityStore.LoadOrCreate();
+        }
+        catch (Exception exception)
+        {
+            System.Windows.MessageBox.Show(
+                $"Не удалось загрузить постоянную идентичность устройства. Приложение остановлено, чтобы не создавать новый ID и не нарушить существующие сопряжения.\\n\\n{exception.Message}",
+                "Clipboard Mini Bridge — ошибка идентичности",
+                System.Windows.MessageBoxButton.OK,
+                System.Windows.MessageBoxImage.Error);
+            Shutdown();
+            return;
+        }
 
         MainWindow = new ClipboardMiniBridge.MainWindow();
         MainWindow.Show();
@@ -73,6 +90,8 @@ public partial class App : Application
 
     protected override void OnExit(ExitEventArgs e)
     {
+        DeviceIdentity?.Certificate.Dispose();
+
         if (_trayIcon is not null)
         {
             _trayIcon.Visible = false;

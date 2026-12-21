@@ -430,6 +430,11 @@ internal sealed class DeviceDiscoveryService : IDisposable
         handshakeTimeout.CancelAfter(TimeSpan.FromSeconds(10));
         var handshakeToken = handshakeTimeout.Token;
 
+        var connectionTag = Guid.NewGuid().ToString("N")[..8];
+        var localEndpoint = client.Client.LocalEndPoint?.ToString() ?? "unknown";
+        var remoteEndpoint = client.Client.RemoteEndPoint?.ToString() ?? "unknown";
+        DiscoveryDiagnosticLog.Record($"[{connectionTag}] TCP handler started: local={localEndpoint}, remote={remoteEndpoint}.");
+
         try
         {
             client.NoDelay = true;
@@ -445,7 +450,7 @@ internal sealed class DeviceDiscoveryService : IDisposable
                 DiscoveryDiagnosticLog.Record($"Rejected initial TCP identity from {client.Client.RemoteEndPoint}: invalid packet, unsupported protocol, or target mismatch.");
                 return;
             }
-            DiscoveryDiagnosticLog.Record($"Initial identity received from '{plainIdentity.DeviceName}' ({plainIdentity.DeviceId}), protocol {plainIdentity.ProtocolVersion}, via {client.Client.RemoteEndPoint}.");
+            DiscoveryDiagnosticLog.Record($"[{connectionTag}] Initial identity received from '{plainIdentity.DeviceName}' ({plainIdentity.DeviceId}), protocol {plainIdentity.ProtocolVersion}, via {remoteEndpoint}.");
 
             // Android initiates TLS after sending its first, unencrypted identity line.
             // The certificate is intentionally accepted provisionally here; its CN,
@@ -475,7 +480,7 @@ internal sealed class DeviceDiscoveryService : IDisposable
             // Android initiated this TCP connection, so Android is the TLS server.
             // We authenticate as the TLS client and provide our persistent certificate
             // when Android requests the client certificate.
-            DiscoveryDiagnosticLog.Record($"Starting TLS 1.2 handshake with '{plainIdentity.DeviceName}' ({plainIdentity.DeviceId}).");
+            DiscoveryDiagnosticLog.Record($"[{connectionTag}] Starting TLS 1.2 client handshake with '{plainIdentity.DeviceName}' ({plainIdentity.DeviceId}).");
             await sslStream.AuthenticateAsClientAsync(
                 new SslClientAuthenticationOptions
                 {
@@ -492,11 +497,16 @@ internal sealed class DeviceDiscoveryService : IDisposable
             var remoteCertificate = sslStream.RemoteCertificate
                 ?? throw new AuthenticationException("Android peer did not provide a client certificate.");
 
+            var localCertificate = sslStream.LocalCertificate;
             DiscoveryDiagnosticLog.Record(
-                $"TLS authentication result with '{plainIdentity.DeviceName}': " +
+                $"[{connectionTag}] TLS result with '{plainIdentity.DeviceName}': " +
+                $"protocol={sslStream.SslProtocol}, cipher={sslStream.NegotiatedCipherSuite}, " +
                 $"mutual={sslStream.IsMutuallyAuthenticated}, " +
-                $"localCertificate={(sslStream.LocalCertificate is null ? "missing" : "present")}, " +
-                $"remoteCertificate=present.");
+                $"localCertificate={(localCertificate is null ? "missing" : "present")}, " +
+                $"localSubject='{localCertificate?.Subject ?? "none"}', " +
+                $"localThumbprint='{localCertificate?.GetCertHashString() ?? "none"}', " +
+                $"remoteSubject='{remoteCertificate.Subject}', " +
+                $"remoteThumbprint='{remoteCertificate.GetCertHashString()}'.");
 
             if (!sslStream.IsMutuallyAuthenticated || sslStream.LocalCertificate is null)
             {
@@ -510,10 +520,12 @@ internal sealed class DeviceDiscoveryService : IDisposable
 
             // Match KDE Connect PC: send our secure identity immediately after
             // TLS, then read and validate the peer's secure identity.
-            await WriteLineAsync(
-                sslStream,
-                CreateIdentityPacket(includeTcpPort: false),
-                handshakeToken);
+            var secureIdentityPacket = CreateIdentityPacket(includeTcpPort: false);
+            await WriteLineAsync(sslStream, secureIdentityPacket, handshakeToken);
+            DiscoveryDiagnosticLog.Record(
+                $"[{connectionTag}] Sent secure identity: id={_identity.DeviceId}, name='{_deviceName}', " +
+                $"type=desktop, protocol={ProtocolVersion}, incomingCapabilities=0, outgoingCapabilities=0, " +
+                $"bytes={secureIdentityPacket.Length}.");
 
             var secureIdentityLine = await ReadLineAsync(sslStream, handshakeToken);
             if (!TryParseIdentityPacket(secureIdentityLine, out var secureIdentity) ||
@@ -526,7 +538,10 @@ internal sealed class DeviceDiscoveryService : IDisposable
             }
 
             ValidatePeerCertificate(parsedCertificate, secureIdentity.DeviceId);
-            DiscoveryDiagnosticLog.Record($"TLS and secure identity validated for '{secureIdentity.DeviceName}' ({secureIdentity.DeviceId}); certificate SHA256={Convert.ToHexString(SHA256.HashData(certificateDer))}.");
+            DiscoveryDiagnosticLog.Record(
+                $"[{connectionTag}] Secure identity received and validated: id={secureIdentity.DeviceId}, " +
+                $"name='{secureIdentity.DeviceName}', type={secureIdentity.DeviceType}, " +
+                $"protocol={secureIdentity.ProtocolVersion}, certificateSHA256={Convert.ToHexString(SHA256.HashData(certificateDer))}.");
             handshakeTimeout.CancelAfter(Timeout.InfiniteTimeSpan);
 
             var peer = new DiscoveredDevice(
@@ -543,6 +558,7 @@ internal sealed class DeviceDiscoveryService : IDisposable
 
             session = new PeerSession(peer, client, sslStream,
                 peer.IsPaired ? PairingState.Paired : PairingState.NotPaired);
+            DiscoveryDiagnosticLog.Record($"[{connectionTag}] Registering peer '{peer.Name}' ({peer.DeviceId}), paired={peer.IsPaired}.");
             RegisterPeer(session);
 
             await ReadPeerPacketsAsync(session, cancellationToken);
@@ -556,14 +572,14 @@ internal sealed class DeviceDiscoveryService : IDisposable
         }
         catch (Exception exception)
         {
-            DiscoveryDiagnosticLog.Record($"TCP/TLS discovery failed for {client.Client.RemoteEndPoint}: {exception}");
+            DiscoveryDiagnosticLog.Record($"[{connectionTag}] TCP/TLS discovery failed for local={localEndpoint}, remote={remoteEndpoint}: {exception}");
             Debug.WriteLine($"KDE Connect peer handshake ended: {exception}");
         }
         finally
         {
             if (session is not null)
             {
-                DiscoveryDiagnosticLog.Record($"Peer disconnected: '{session.Device.Name}' ({session.Device.DeviceId}) at {session.Device.Address}.");
+                DiscoveryDiagnosticLog.Record($"[{connectionTag}] Peer disconnected: '{session.Device.Name}' ({session.Device.DeviceId}) at {session.Device.Address}.");
                 RemovePeer(session);
                 session.Dispose();
             }

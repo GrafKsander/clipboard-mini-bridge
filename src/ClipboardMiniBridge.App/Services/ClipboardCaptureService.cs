@@ -6,6 +6,7 @@ using System.Windows;
 using Clipboard = System.Windows.Clipboard;
 using TextDataFormat = System.Windows.TextDataFormat;
 using System.Windows.Interop;
+using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 
@@ -16,7 +17,16 @@ internal sealed record CapturedClipboardContent(
     string? Text,
     byte[]? ImagePng,
     bool IsSensitive = false,
-    long TimestampUnixMs = 0);
+    long TimestampUnixMs = 0,
+    long EventId = 0,
+    uint SequenceBefore = 0,
+    uint SequenceAfter = 0,
+    int? ImageWidth = null,
+    int? ImageHeight = null,
+    string? PngFingerprint = null,
+    string? PixelFingerprint = null,
+    bool MatchesLastObserved = false,
+    bool MatchesLastProgrammatic = false);
 
 /// <summary>
 /// Receives native WM_CLIPBOARDUPDATE notifications. It does not poll the clipboard.
@@ -31,6 +41,7 @@ internal sealed class ClipboardCaptureService : IDisposable
     private HwndSource? _source;
     private bool _started;
     private bool _disposed;
+    private long _notificationCounter;
     private string? _lastObservedFingerprint;
     private string? _lastProgrammaticFingerprint;
     private string? _currentText;
@@ -112,19 +123,26 @@ internal sealed class ClipboardCaptureService : IDisposable
         if (message == WmClipboardUpdate)
         {
             handled = true;
-            _dispatcher.BeginInvoke(DispatcherPriority.Background, CaptureCurrentClipboard);
+            var eventId = Interlocked.Increment(ref _notificationCounter);
+            var notificationSequence = GetClipboardSequenceNumber();
+            DiscoveryDiagnosticLog.Record(
+                $"WM_CLIPBOARDUPDATE event={eventId} sequence={notificationSequence}.");
+            _dispatcher.BeginInvoke(
+                DispatcherPriority.Background,
+                () => CaptureCurrentClipboard(eventId, notificationSequence));
         }
 
         return IntPtr.Zero;
     }
 
-    private void CaptureCurrentClipboard()
+    private void CaptureCurrentClipboard(long eventId = 0, uint notificationSequence = 0)
     {
         if (_disposed)
         {
             return;
         }
 
+        var sequenceBefore = GetClipboardSequenceNumber();
         CapturedClipboardContent? captured;
         try
         {
@@ -133,13 +151,22 @@ internal sealed class ClipboardCaptureService : IDisposable
         catch (Exception exception) when (
             exception is ExternalException or InvalidOperationException or InvalidDataException)
         {
+            DiscoveryDiagnosticLog.Record(
+                $"Clipboard capture failed: event={eventId}, notificationSequence={notificationSequence}, " +
+                $"sequenceBefore={sequenceBefore}, sequenceAfter={GetClipboardSequenceNumber()}, " +
+                $"error={exception.GetType().Name}: {exception.Message}.");
             // Another process may temporarily own the clipboard, or the image may
             // exceed the supported storage ceiling. Never block or crash the UI.
             return;
         }
 
+        var sequenceAfter = GetClipboardSequenceNumber();
         if (captured is null)
         {
+            DiscoveryDiagnosticLog.Record(
+                $"Clipboard capture result=null: event={eventId}, notificationSequence={notificationSequence}, " +
+                $"sequenceBefore={sequenceBefore}, sequenceAfter={sequenceAfter}, " +
+                $"sequenceStable={sequenceBefore == sequenceAfter}. Existing reset behavior retained for diagnostics.");
             _lastObservedFingerprint = null;
             _lastProgrammaticFingerprint = null;
             _currentText = null;
@@ -149,20 +176,45 @@ internal sealed class ClipboardCaptureService : IDisposable
             return;
         }
 
-        if (string.Equals(captured.Fingerprint, _lastObservedFingerprint, StringComparison.Ordinal))
+        var matchesObserved = string.Equals(
+            captured.Fingerprint, _lastObservedFingerprint, StringComparison.Ordinal);
+        var matchesProgrammatic = string.Equals(
+            captured.Fingerprint, _lastProgrammaticFingerprint, StringComparison.Ordinal);
+        captured = captured with
         {
+            EventId = eventId,
+            SequenceBefore = sequenceBefore,
+            SequenceAfter = sequenceAfter,
+            MatchesLastObserved = matchesObserved,
+            MatchesLastProgrammatic = matchesProgrammatic
+        };
+
+        DiscoveryDiagnosticLog.Record(
+            $"Clipboard capture result={(captured.ImagePng is not null ? "image" : "text")}: " +
+            $"event={eventId}, notificationSequence={notificationSequence}, " +
+            $"sequenceBefore={sequenceBefore}, sequenceAfter={sequenceAfter}, " +
+            $"sequenceStable={sequenceBefore == sequenceAfter}, " +
+            $"imageSize={(captured.ImageWidth is int width && captured.ImageHeight is int height ? $"{width}x{height}" : "n/a")}, " +
+            $"pngSha256={captured.PngFingerprint ?? "n/a"}, pixelSha256={captured.PixelFingerprint ?? "n/a"}, " +
+            $"matchesLastObserved={matchesObserved}, matchesLastProgrammatic={matchesProgrammatic}.");
+
+        if (matchesObserved)
+        {
+            DiscoveryDiagnosticLog.Record($"Clipboard capture suppressed by existing fingerprint check: event={eventId}.");
             return;
         }
 
         _lastObservedFingerprint = captured.Fingerprint;
 
-        if (string.Equals(captured.Fingerprint, _lastProgrammaticFingerprint, StringComparison.Ordinal))
+        if (matchesProgrammatic)
         {
+            DiscoveryDiagnosticLog.Record($"Clipboard capture suppressed as programmatic echo: event={eventId}.");
             _lastProgrammaticFingerprint = null;
             return;
         }
 
         _lastProgrammaticFingerprint = null;
+        DiscoveryDiagnosticLog.Record($"Clipboard capture accepted: event={eventId}.");
         _currentText = captured.Text;
         _currentTextTimestampUnixMs = captured.Text is null ? 0 : captured.TimestampUnixMs;
         _currentTextIsSensitive = captured.Text is not null && captured.IsSensitive;
@@ -238,11 +290,17 @@ internal sealed class ClipboardCaptureService : IDisposable
                     throw new InvalidDataException("The clipboard image exceeds the 128 MiB limit.");
                 }
 
+                var pngFingerprint = CreateImageFingerprint(png);
+                var pixelFingerprint = CreatePixelFingerprint(bitmap);
                 return new CapturedClipboardContent(
-                    CreateImageFingerprint(png),
+                    pngFingerprint,
                     null,
                     png,
-                    TimestampUnixMs: DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+                    TimestampUnixMs: DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+                    ImageWidth: bitmap.PixelWidth,
+                    ImageHeight: bitmap.PixelHeight,
+                    PngFingerprint: pngFingerprint,
+                    PixelFingerprint: pixelFingerprint);
             }
         }
 
@@ -313,6 +371,24 @@ internal sealed class ClipboardCaptureService : IDisposable
         return Convert.ToHexString(hash.GetHashAndReset());
     }
 
+    private static string CreatePixelFingerprint(BitmapSource bitmap)
+    {
+        var normalized = new FormatConvertedBitmap(bitmap, PixelFormats.Bgra32, null, 0);
+        normalized.Freeze();
+
+        var width = checked((int)normalized.PixelWidth);
+        var height = checked((int)normalized.PixelHeight);
+        var stride = checked(width * 4);
+        var pixels = new byte[checked(stride * height)];
+        normalized.CopyPixels(pixels, stride, 0);
+
+        var header = Encoding.UTF8.GetBytes($"image-pixels-bgra32\0{width}x{height}\0");
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        hash.AppendData(header);
+        hash.AppendData(pixels);
+        return Convert.ToHexString(hash.GetHashAndReset());
+    }
+
     public void Dispose()
     {
         if (_disposed)
@@ -332,6 +408,9 @@ internal sealed class ClipboardCaptureService : IDisposable
 
         _started = false;
     }
+
+    [DllImport("user32.dll")]
+    private static extern uint GetClipboardSequenceNumber();
 
     [DllImport("user32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]

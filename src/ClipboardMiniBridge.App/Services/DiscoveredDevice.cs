@@ -7,11 +7,12 @@ internal sealed record DiscoveredDevice(
     string Address,
     int ProtocolVersion,
     string CertificateSha256,
-    byte[] CertificateDer)
+    byte[] CertificateDer,
+    bool IsPaired = false)
 {
     public string Details => $"{GetDeviceTypeLabel(DeviceType)} · {Address}";
 
-    public string Status => "Обнаружено · не сопряжено";
+    public string Status => IsPaired ? "Сопряжено" : "Обнаружено · не сопряжено";
 
     private static string GetDeviceTypeLabel(string deviceType) => deviceType switch
     {

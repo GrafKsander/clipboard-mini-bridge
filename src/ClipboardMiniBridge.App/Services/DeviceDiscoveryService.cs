@@ -162,12 +162,13 @@ internal sealed class DeviceDiscoveryService : IDisposable
             if (session.PairingState == PairingState.Paired) return;
             if (session.PairingState != PairingState.RequestedByPeer) return;
             CancelPairingTimeout(session);
+            session.PairingState = PairingState.Accepting;
         }
 
         try
         {
             await SendPacketAsync(session, PairingProtocol.CreatePacket(pair: true));
-            await CompletePairingAsync(session);
+            await CompletePairingAsync(session, PairingState.Accepting);
         }
         catch (Exception exception)
         {
@@ -189,10 +190,11 @@ internal sealed class DeviceDiscoveryService : IDisposable
         catch (Exception exception) { DiscoveryDiagnosticLog.Record($"Failed to reject pairing request: {exception.Message}"); }
     }
 
-    private async Task CompletePairingAsync(PeerSession session)
+    private async Task CompletePairingAsync(PeerSession session, PairingState expectedState)
     {
         lock (session.SyncRoot)
         {
+            if (session.PairingState != expectedState) return;
             CancelPairingTimeout(session);
             session.PairingState = PairingState.Paired;
         }
@@ -632,7 +634,7 @@ internal sealed class DeviceDiscoveryService : IDisposable
             lock (session.SyncRoot)
             {
                 wasPaired = session.PairingState == PairingState.Paired;
-                wasPending = session.PairingState is PairingState.Requested or PairingState.RequestedByPeer;
+                wasPending = session.PairingState is PairingState.Requested or PairingState.RequestedByPeer or PairingState.Accepting;
                 if (wasPaired || wasPending)
                 {
                     CancelPairingTimeout(session);
@@ -678,13 +680,15 @@ internal sealed class DeviceDiscoveryService : IDisposable
                     break;
 
                 case PairingState.Requested:
-                    CancelPairingTimeout(session);
-                    session.PairingState = PairingState.Paired;
                     completed = true;
                     break;
 
                 case PairingState.RequestedByPeer:
                     crossedRequest = true;
+                    break;
+
+                case PairingState.Accepting:
+                    completed = true;
                     break;
 
                 case PairingState.Paired:
@@ -703,7 +707,7 @@ internal sealed class DeviceDiscoveryService : IDisposable
         }
         else if (completed)
         {
-            await CompletePairingAsync(session);
+            await CompletePairingAsync(session, PairingState.Requested);
         }
     }
 
@@ -1089,6 +1093,7 @@ internal sealed class DeviceDiscoveryService : IDisposable
         NotPaired,
         Requested,
         RequestedByPeer,
+        Accepting,
         Paired
     }
 

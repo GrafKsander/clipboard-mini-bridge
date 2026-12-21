@@ -291,7 +291,21 @@ internal sealed class ClipboardCaptureService : IDisposable
                 }
 
                 var pngFingerprint = CreateImageFingerprint(png);
-                var pixelFingerprint = CreatePixelFingerprint(bitmap);
+                string? pixelFingerprint = null;
+                try
+                {
+                    pixelFingerprint = CreatePixelFingerprint(bitmap);
+                }
+                catch (Exception exception) when (
+                    exception is ArgumentException or ExternalException or
+                    InvalidOperationException or NotSupportedException or OverflowException)
+                {
+                    // Pixel hashing is diagnostic-only; it must never prevent
+                    // the original PNG clipboard capture from being processed.
+                    DiscoveryDiagnosticLog.Record(
+                        $"Clipboard pixel fingerprint unavailable: {exception.GetType().Name}: {exception.Message}.");
+                }
+
                 return new CapturedClipboardContent(
                     pngFingerprint,
                     null,
@@ -389,7 +403,7 @@ internal sealed class ClipboardCaptureService : IDisposable
         // require allocating a second full-size pixel buffer for diagnostics.
         for (var y = 0; y < height; y++)
         {
-            for (var x = 0; x < width; x += pixelsPerChunk)
+            for (var x = 0; x < width;)
             {
                 var chunkWidth = Math.Min(pixelsPerChunk, width - x);
                 var chunkBytes = checked(chunkWidth * 4);
@@ -399,6 +413,7 @@ internal sealed class ClipboardCaptureService : IDisposable
                     chunkBytes,
                     0);
                 hash.AppendData(buffer, 0, chunkBytes);
+                x += chunkWidth;
             }
         }
 

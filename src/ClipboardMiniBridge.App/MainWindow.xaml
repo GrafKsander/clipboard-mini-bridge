@@ -512,11 +512,19 @@
                                                                    Foreground="{DynamicResource SecondaryTextBrush}"
                                                                    Margin="0,3,0,0"/>
                                                     </StackPanel>
-                                                    <Button Grid.Column="1" Content="Отвязать"
-                                                            Tag="{Binding DeviceId}" Click="UnpairDeviceButton_Click"
-                                                            Style="{StaticResource PillButton}"
-                                                            VerticalAlignment="Center" Margin="8,0,0,0"
-                                                            Padding="10,5"/>
+                                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="8,0,0,0">
+                                                        <Button Content="Отправить текст"
+                                                                Tag="{Binding DeviceId}" Click="ManualSendTextButton_Click"
+                                                                Style="{StaticResource PillButton}" Padding="9,5"
+                                                                Margin="0,0,0,5"/>
+                                                        <Button Content="Настроить текст"
+                                                                Tag="{Binding DeviceId}" Click="DeviceTextSettingsButton_Click"
+                                                                Style="{StaticResource PillButton}" Padding="9,5"
+                                                                Margin="0,0,0,5"/>
+                                                        <Button Content="Отвязать"
+                                                                Tag="{Binding DeviceId}" Click="UnpairDeviceButton_Click"
+                                                                Style="{StaticResource PillButton}" Padding="9,5"/>
+                                                    </StackPanel>
                                                 </Grid>
                                             </Border>
                                         </DataTemplate>

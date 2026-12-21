@@ -164,10 +164,11 @@ internal sealed class ClipboardCaptureService : IDisposable
         if (captured is null)
         {
             var formatSummary = GetClipboardFormatSummary();
+            var sequenceAfterFormats = GetClipboardSequenceNumber();
             DiscoveryDiagnosticLog.Record(
                 $"Clipboard capture result=unsupported-or-empty: event={eventId}, notificationSequence={notificationSequence}, " +
-                $"sequenceBefore={sequenceBefore}, sequenceAfter={GetClipboardSequenceNumber()}, " +
-                $"sequenceStable={sequenceBefore == sequenceAfter}, formats={formatSummary}. " +
+                $"sequenceBefore={sequenceBefore}, sequenceAfter={sequenceAfterFormats}, " +
+                $"sequenceStable={sequenceBefore == sequenceAfterFormats}, formats={formatSummary}. " +
                 "Existing reset behavior retained for diagnostics.");
             _lastObservedFingerprint = null;
             _lastProgrammaticFingerprint = null;

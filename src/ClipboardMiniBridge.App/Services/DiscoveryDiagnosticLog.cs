@@ -23,8 +23,8 @@ internal static class DiscoveryDiagnosticLog
                 if (File.Exists(LogFilePath) && new FileInfo(LogFilePath).Length > MaxBytes)
                 {
                     var existing = File.ReadAllText(LogFilePath, Encoding.UTF8);
-                    var retained = existing.Length > MaxBytes / 2
-                        ? existing[^((int)(MaxBytes / 2))..]
+                    var retained = existing.Length > MaxBytes / 4
+                        ? existing[^((int)(MaxBytes / 4))..]
                         : existing;
                     File.WriteAllText(LogFilePath, retained, Encoding.UTF8);
                 }

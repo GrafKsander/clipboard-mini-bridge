@@ -436,7 +436,7 @@ internal sealed class DeviceDiscoveryService : IDisposable
             });
             var line = new byte[packet.Length + 1];
             Buffer.BlockCopy(packet, 0, line, 0, packet.Length);
-            line[^1] = (byte)'\\n';
+            line[^1] = (byte)'\n';
             await SendPacketAsync(session, line);
 
             payloadClient = await payloadListener.AcceptTcpClientAsync(token);

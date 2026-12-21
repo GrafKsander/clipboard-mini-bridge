@@ -71,7 +71,9 @@ internal static class ClipboardTextProtocol
 
             if (type == ClipboardConnectPacketType &&
                 body.TryGetProperty("timestamp", out var timestampElement) &&
-                timestampElement.TryGetInt64(out var timestamp))
+                timestampElement.TryGetInt64(out var timestamp) &&
+                timestamp >= DateTimeOffset.MinValue.ToUnixTimeMilliseconds() &&
+                timestamp <= DateTimeOffset.MaxValue.ToUnixTimeMilliseconds())
             {
                 packet = new ClipboardTextPacket(
                     type,

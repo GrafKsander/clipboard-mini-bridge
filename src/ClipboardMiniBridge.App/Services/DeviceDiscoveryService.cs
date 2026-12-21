@@ -567,12 +567,40 @@ internal sealed class DeviceDiscoveryService : IDisposable
                     }
                 });
 
-            DiscoveryDiagnosticLog.Record($"Starting incoming image TLS client handshake with '{session.Device.Name}'.");
+            DiscoveryDiagnosticLog.Record(
+                $"Starting incoming image TLS client handshake with '{session.Device.Name}'; " +
+                $"configuredClientCertificateSHA256={Convert.ToHexString(SHA256.HashData(_identity.Certificate.RawData))}.");
+
+            // Isolate Schannel certificate selection on the separate payload socket.
+            // The primary KDE Connect channel uses ClientCertificateContext; this
+            // diagnostic path explicitly selects the same persistent device identity
+            // through the callback, without changing TLS version or trust validation.
             await payloadStream.AuthenticateAsClientAsync(
                 new SslClientAuthenticationOptions
                 {
                     TargetHost = session.Device.DeviceId,
-                    ClientCertificateContext = _clientCertificateContext,
+                    ClientCertificates = new X509CertificateCollection { _identity.Certificate },
+                    LocalCertificateSelectionCallback = (_, _, localCertificates, _, _) =>
+                    {
+                        var selected = localCertificates
+                            .OfType<X509Certificate2>()
+                            .FirstOrDefault(certificate =>
+                                string.Equals(
+                                    certificate.Thumbprint,
+                                    _identity.Certificate.Thumbprint,
+                                    StringComparison.OrdinalIgnoreCase));
+
+                        if (selected is null)
+                        {
+                            DiscoveryDiagnosticLog.Record(
+                                "Image TLS client-certificate callback did not find the persisted Mini Bridge certificate; using the validated identity certificate directly.");
+                            return _identity.Certificate;
+                        }
+
+                        DiscoveryDiagnosticLog.Record(
+                            $"Image TLS selected Mini Bridge client certificate (SHA256={Convert.ToHexString(SHA256.HashData(selected.RawData))}).");
+                        return selected;
+                    },
                     EnabledSslProtocols = SslProtocols.Tls12,
                     CertificateRevocationCheckMode = X509RevocationMode.NoCheck
                 },

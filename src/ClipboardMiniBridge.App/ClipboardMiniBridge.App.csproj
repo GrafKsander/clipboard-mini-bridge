@@ -9,6 +9,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>ClipboardMiniBridge</RootNamespace>
     <AssemblyName>ClipboardMiniBridge</AssemblyName>
+    <ApplicationIcon>Assets\ClipboardMiniBridge.ico</ApplicationIcon>
   </PropertyGroup>
 
   <ItemGroup>

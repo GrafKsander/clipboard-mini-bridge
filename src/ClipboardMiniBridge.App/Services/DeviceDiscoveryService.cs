@@ -173,12 +173,12 @@ internal sealed class DeviceDiscoveryService : IDisposable
             }
         }
 
-        var packet = isConnectPacket
-            ? ClipboardTextProtocol.CreateConnectPacket(content, timestampUnixMs)
-            : ClipboardTextProtocol.CreateClipboardPacket(content);
-
         try
         {
+            var packet = isConnectPacket
+                ? ClipboardTextProtocol.CreateConnectPacket(content, timestampUnixMs)
+                : ClipboardTextProtocol.CreateClipboardPacket(content);
+
             await SendPacketAsync(session, packet);
             DiscoveryDiagnosticLog.Record(
                 $"Sent {(isConnectPacket ? ClipboardTextProtocol.ClipboardConnectPacketType : ClipboardTextProtocol.ClipboardPacketType)} to '{session.Device.Name}' ({deviceId}); chars={content.Length}.");

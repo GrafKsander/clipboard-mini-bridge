@@ -1036,6 +1036,10 @@ public partial class MainWindow : Window
     {
         Dispatcher.InvokeAsync(() =>
         {
+            if (!IsVisible) Show();
+            if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+            Activate();
+
             var answer = MessageBox.Show(
                 this,
                 $"Устройство «{device.Name}» запрашивает сопряжение.\n\n" +

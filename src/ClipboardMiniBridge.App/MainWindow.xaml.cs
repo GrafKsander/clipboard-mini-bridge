@@ -179,7 +179,10 @@ public partial class MainWindow : Window
                 DiscoveryDiagnosticLog.Record($"Could not save local image history: {exception.Message}");
             }
 
-            SendImageToEnabledPeers(imageBytes, automatic: true);
+            SendImageToEnabledPeers(
+                imageBytes,
+                automatic: true,
+                captureEventId: captured.EventId.ToString(System.Globalization.CultureInfo.InvariantCulture));
         }
 
         try
@@ -193,7 +196,7 @@ public partial class MainWindow : Window
         }
     }
 
-    private void SendImageToEnabledPeers(byte[] imageBytes, bool automatic)
+    private void SendImageToEnabledPeers(byte[] imageBytes, bool automatic, string? captureEventId = null)
     {
         if (_deviceDiscovery is null)
         {
@@ -210,7 +213,11 @@ public partial class MainWindow : Window
                 continue;
             }
 
-            _ = _deviceDiscovery.SendClipboardImageAsync(device.DeviceId, imageBytes, "image/png");
+            DiscoveryDiagnosticLog.Record(
+                $"Image send requested: captureEvent={captureEventId ?? "untracked"}, " +
+                $"peer='{device.Name}' ({device.DeviceId}), bytes={imageBytes.Length}, automatic={automatic}.");
+            _ = _deviceDiscovery.SendClipboardImageAsync(
+                device.DeviceId, imageBytes, "image/png", captureEventId);
         }
     }
 
@@ -505,7 +512,10 @@ public partial class MainWindow : Window
                 {
                     try
                     {
-                        SendImageToEnabledPeers(File.ReadAllBytes(imagePath), automatic: false);
+                        SendImageToEnabledPeers(
+                            File.ReadAllBytes(imagePath),
+                            automatic: false,
+                            captureEventId: $"history-copy-{Guid.NewGuid():N}");
                     }
                     catch (Exception exception) when (
                         exception is IOException or UnauthorizedAccessException)

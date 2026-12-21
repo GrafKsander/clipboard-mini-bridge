@@ -261,6 +261,10 @@ internal sealed class DeviceDiscoveryService : IDisposable
             // clipboard packets are deliberately not handled in this discovery stage.
             await ReadPeerPacketsAsync(sslStream, cancellationToken);
         }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            DiscoveryDiagnosticLog.Record($"TCP/TLS discovery timed out for {client.Client.RemoteEndPoint}.");
+        }
         catch (OperationCanceledException)
         {
         }

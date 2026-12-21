@@ -63,6 +63,7 @@ internal sealed class DeviceDiscoveryService : IDisposable
     public event Action<string>? StatusChanged;
     public event Action<DiscoveredDevice, string>? PairingRequestReceived;
     public event Action<DiscoveredDevice, bool>? PairingStateChanged;
+    public event Action<DiscoveredDevice, ClipboardTextPacket>? ClipboardTextPacketReceived;
 
     public DeviceDiscoveryService(DeviceIdentity identity)
     {
@@ -149,6 +150,45 @@ internal sealed class DeviceDiscoveryService : IDisposable
         catch (Exception exception)
         {
             DiscoveryDiagnosticLog.Record($"Failed to send unpair packet to '{session.Device.Name}': {exception.Message}");
+        }
+    }
+
+    public async Task<bool> SendClipboardTextAsync(
+        string deviceId,
+        string content,
+        bool isConnectPacket = false,
+        long timestampUnixMs = 0)
+    {
+        var session = GetSession(deviceId);
+        if (session is null)
+        {
+            return false;
+        }
+
+        lock (session.SyncRoot)
+        {
+            if (session.PairingState != PairingState.Paired)
+            {
+                return false;
+            }
+        }
+
+        var packet = isConnectPacket
+            ? ClipboardTextProtocol.CreateConnectPacket(content, timestampUnixMs)
+            : ClipboardTextProtocol.CreateClipboardPacket(content);
+
+        try
+        {
+            await SendPacketAsync(session, packet);
+            DiscoveryDiagnosticLog.Record(
+                $"Sent {(isConnectPacket ? ClipboardTextProtocol.ClipboardConnectPacketType : ClipboardTextProtocol.ClipboardPacketType)} to '{session.Device.Name}' ({deviceId}); chars={content.Length}.");
+            return true;
+        }
+        catch (Exception exception) when (
+            exception is IOException or ObjectDisposedException or OperationCanceledException or InvalidOperationException)
+        {
+            DiscoveryDiagnosticLog.Record($"Text clipboard send to '{session.Device.Name}' failed: {exception.Message}");
+            return false;
         }
     }
 
@@ -1200,6 +1240,27 @@ internal sealed class DeviceDiscoveryService : IDisposable
             {
                 await HandlePairingPacketAsync(session, pair, timestamp);
             }
+            else if (ClipboardTextProtocol.TryParse(line, out var clipboardPacket) &&
+                     clipboardPacket is not null)
+            {
+                bool isPaired;
+                lock (session.SyncRoot)
+                {
+                    isPaired = session.PairingState == PairingState.Paired;
+                }
+
+                if (isPaired)
+                {
+                    ClipboardTextPacketReceived?.Invoke(session.Device, clipboardPacket);
+                    DiscoveryDiagnosticLog.Record(
+                        $"Received {clipboardPacket.Type} from paired device '{session.Device.Name}'; chars={clipboardPacket.Content.Length}.");
+                }
+                else
+                {
+                    DiscoveryDiagnosticLog.Record(
+                        $"Ignored clipboard packet from unpaired device '{session.Device.Name}'.");
+                }
+            }
             else
             {
                 DiscoveryDiagnosticLog.Record($"Ignored unsupported packet from '{session.Device.Name}'.");
@@ -1457,8 +1518,16 @@ internal sealed class DeviceDiscoveryService : IDisposable
             ["deviceName"] = _deviceName,
             ["protocolVersion"] = ProtocolVersion,
             ["deviceType"] = "desktop",
-            ["incomingCapabilities"] = Array.Empty<string>(),
-            ["outgoingCapabilities"] = Array.Empty<string>()
+            ["incomingCapabilities"] = new[]
+            {
+                ClipboardTextProtocol.ClipboardPacketType,
+                ClipboardTextProtocol.ClipboardConnectPacketType
+            },
+            ["outgoingCapabilities"] = new[]
+            {
+                ClipboardTextProtocol.ClipboardPacketType,
+                ClipboardTextProtocol.ClipboardConnectPacketType
+            }
         };
 
         if (includeTcpPort)

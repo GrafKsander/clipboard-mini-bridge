@@ -178,6 +178,7 @@ internal static class DeviceIdentityStore
                 FreeBlob(ref entropy);
                 if (output.Data != IntPtr.Zero)
                 {
+                    Marshal.Copy(new byte[output.Size], 0, output.Data, output.Size);
                     LocalFree(output.Data);
                 }
             }

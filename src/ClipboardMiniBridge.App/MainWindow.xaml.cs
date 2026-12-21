@@ -245,7 +245,7 @@ public partial class MainWindow : Window
         }
 
         var settings = _settings.GetSettingsForDevice(deviceId);
-        if (!settings.TextPluginEnabled)
+        if (!settings.TextPluginEnabled || !settings.TextAutoShareEnabled)
         {
             return;
         }

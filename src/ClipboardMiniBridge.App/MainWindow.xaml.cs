@@ -705,6 +705,52 @@ public partial class MainWindow : Window
         }
     }
 
+    private void SaveDiscoveryLogButton_Click(object sender, RoutedEventArgs e)
+    {
+        var sourcePath = DiscoveryDiagnosticLog.LogFilePath;
+        if (!File.Exists(sourcePath))
+        {
+            MessageBox.Show(
+                "Журнал пока пуст. Запустите приложение и дождитесь попытки обнаружения устройств.",
+                "Clipboard Mini Bridge",
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
+            return;
+        }
+
+        var dialog = new Microsoft.Win32.SaveFileDialog
+        {
+            Title = "Сохранить журнал сетевого обнаружения",
+            Filter = "Текстовый журнал (*.log;*.txt)|*.log;*.txt",
+            DefaultExt = ".log",
+            AddExtension = true,
+            FileName = $"clipboard-mini-bridge-discovery-{DateTime.Now:yyyyMMdd-HHmmss}.log"
+        };
+
+        if (dialog.ShowDialog(this) != true)
+        {
+            return;
+        }
+
+        try
+        {
+            File.Copy(sourcePath, dialog.FileName, overwrite: true);
+            MessageBox.Show(
+                "Журнал диагностики сохранён.",
+                "Clipboard Mini Bridge",
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
+        }
+        catch (Exception exception)
+        {
+            MessageBox.Show(
+                $"Не удалось сохранить журнал диагностики.\\n\\n{exception.Message}",
+                "Clipboard Mini Bridge",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+        }
+    }
+
     private void OpenGitHubButton_Click(object sender, RoutedEventArgs e)
     {
         try

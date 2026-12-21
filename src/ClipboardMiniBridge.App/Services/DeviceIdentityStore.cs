@@ -92,22 +92,22 @@ internal static class DeviceIdentityStore
             WriteAtomically(DeviceIdPath, System.Text.Encoding.UTF8.GetBytes(deviceId));
             WriteAtomically(CertificatePath, publicCertificateBytes);
             WriteAtomically(PrivateKeyPath, encryptedPrivateKey);
+
+            var certificate = LoadCertificateWithSchannelCompatibleKeyStorage(pfxBytes);
+            try
+            {
+                ValidateCertificate(certificate, deviceId, publicCertificateBytes);
+                return new DeviceIdentity { DeviceId = deviceId, Certificate = certificate };
+            }
+            catch
+            {
+                certificate.Dispose();
+                throw;
+            }
         }
         finally
         {
             CryptographicOperations.ZeroMemory(pfxBytes);
-        }
-
-        var certificate = LoadCertificateWithSchannelCompatibleKeyStorage(pfxBytes);
-        try
-        {
-            ValidateCertificate(certificate, deviceId, publicCertificateBytes);
-            return new DeviceIdentity { DeviceId = deviceId, Certificate = certificate };
-        }
-        catch
-        {
-            certificate.Dispose();
-            throw;
         }
     }
 

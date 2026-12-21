@@ -31,6 +31,7 @@ internal sealed class DeviceDiscoveryService : IDisposable
         new("^[A-Za-z0-9_-]{32,38}$", RegexOptions.Compiled);
 
     private readonly DeviceIdentity _identity;
+    private readonly TrustedDeviceStore _trustedDevices;
     private readonly string _deviceName;
     private readonly CancellationTokenSource _shutdown = new();
     private readonly SemaphoreSlim _connectionSlots = new(16, 16);
@@ -48,11 +49,221 @@ internal sealed class DeviceDiscoveryService : IDisposable
     public event Action<DiscoveredDevice>? DeviceDiscovered;
     public event Action<string>? DeviceUnavailable;
     public event Action<string>? StatusChanged;
+    public event Action<DiscoveredDevice, string>? PairingRequestReceived;
+    public event Action<DiscoveredDevice, bool>? PairingStateChanged;
 
     public DeviceDiscoveryService(DeviceIdentity identity)
     {
         _identity = identity;
+        _trustedDevices = new TrustedDeviceStore();
         _deviceName = CreateDeviceName(Environment.MachineName);
+    }
+
+    public string? RequestPairing(string deviceId)
+    {
+        var session = GetSession(deviceId);
+        if (session is null) return null;
+
+        string code;
+        bool acceptIncoming = false;
+        lock (session.SyncRoot)
+        {
+            if (session.PairingState == PairingState.Paired) return null;
+
+            if (session.PairingState == PairingState.RequestedByPeer)
+            {
+                acceptIncoming = true;
+                code = GetVerificationCode(session, session.PairingTimestamp);
+            }
+            else
+            {
+                if (session.PairingState == PairingState.NotPaired)
+                {
+                    session.PairingTimestamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+                    session.PairingState = PairingState.Requested;
+                    StartPairingTimeout(session, TimeSpan.FromSeconds(30), PairingState.Requested);
+                    _ = SendPairingRequestAsync(session, session.PairingTimestamp);
+                }
+
+                code = GetVerificationCode(session, session.PairingTimestamp);
+            }
+        }
+
+        if (acceptIncoming) _ = AcceptPairingAsync(session);
+        return code;
+    }
+
+    public void AcceptPairing(string deviceId)
+    {
+        var session = GetSession(deviceId);
+        if (session is not null) _ = AcceptPairingAsync(session);
+    }
+
+    public void RejectPairing(string deviceId)
+    {
+        var session = GetSession(deviceId);
+        if (session is not null) _ = RejectPairingAsync(session);
+    }
+
+    public void Unpair(string deviceId)
+    {
+        var session = GetSession(deviceId);
+        if (session is null) return;
+
+        lock (session.SyncRoot)
+        {
+            CancelPairingTimeout(session);
+            session.PairingState = PairingState.NotPaired;
+        }
+
+        _trustedDevices.Remove(deviceId);
+        session.Device = session.Device with { IsPaired = false };
+        _ = SendPacketAsync(session, PairingProtocol.CreatePacket(pair: false));
+        PairingStateChanged?.Invoke(session.Device, false);
+    }
+
+    private PeerSession? GetSession(string deviceId)
+    {
+        lock (_peersLock)
+        {
+            return _peers.TryGetValue(deviceId, out var session) ? session : null;
+        }
+    }
+
+    private async Task SendPairingRequestAsync(PeerSession session, long timestamp)
+    {
+        try
+        {
+            await SendPacketAsync(session, PairingProtocol.CreatePacket(pair: true, timestamp));
+        }
+        catch (Exception exception)
+        {
+            DiscoveryDiagnosticLog.Record($"Failed to send pairing request to '{session.Device.Name}': {exception.Message}");
+            ResetPairingAfterFailure(session);
+        }
+    }
+
+    private async Task AcceptPairingAsync(PeerSession session)
+    {
+        lock (session.SyncRoot)
+        {
+            if (session.PairingState == PairingState.Paired) return;
+            if (session.PairingState != PairingState.RequestedByPeer) return;
+            CancelPairingTimeout(session);
+        }
+
+        try
+        {
+            await SendPacketAsync(session, PairingProtocol.CreatePacket(pair: true));
+            CompletePairing(session);
+        }
+        catch (Exception exception)
+        {
+            DiscoveryDiagnosticLog.Record($"Failed to accept pairing with '{session.Device.Name}': {exception.Message}");
+            ResetPairingAfterFailure(session);
+        }
+    }
+
+    private async Task RejectPairingAsync(PeerSession session)
+    {
+        lock (session.SyncRoot)
+        {
+            if (session.PairingState != PairingState.RequestedByPeer) return;
+            CancelPairingTimeout(session);
+            session.PairingState = PairingState.NotPaired;
+        }
+
+        try { await SendPacketAsync(session, PairingProtocol.CreatePacket(pair: false)); }
+        catch (Exception exception) { DiscoveryDiagnosticLog.Record($"Failed to reject pairing request: {exception.Message}"); }
+    }
+
+    private void CompletePairing(PeerSession session)
+    {
+        lock (session.SyncRoot)
+        {
+            CancelPairingTimeout(session);
+            session.PairingState = PairingState.Paired;
+        }
+
+        _trustedDevices.Save(session.Device);
+        session.Device = session.Device with { IsPaired = true };
+        DiscoveryDiagnosticLog.Record($"Pairing completed with '{session.Device.Name}' ({session.Device.DeviceId}); certificate pinned.");
+        PairingStateChanged?.Invoke(session.Device, true);
+    }
+
+    private void ResetPairingAfterFailure(PeerSession session)
+    {
+        lock (session.SyncRoot)
+        {
+            CancelPairingTimeout(session);
+            session.PairingState = PairingState.NotPaired;
+        }
+
+        PairingStateChanged?.Invoke(session.Device with { IsPaired = false }, false);
+    }
+
+    private void StartPairingTimeout(PeerSession session, TimeSpan timeout, PairingState expectedState)
+    {
+        CancelPairingTimeout(session);
+        var timeoutSource = CancellationTokenSource.CreateLinkedTokenSource(_shutdown.Token);
+        session.PairingTimeout = timeoutSource;
+
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await Task.Delay(timeout, timeoutSource.Token);
+                var expired = false;
+                lock (session.SyncRoot)
+                {
+                    if (session.PairingState == expectedState &&
+                        ReferenceEquals(session.PairingTimeout, timeoutSource))
+                    {
+                        session.PairingState = PairingState.NotPaired;
+                        session.PairingTimeout = null;
+                        expired = true;
+                    }
+                }
+
+                if (expired)
+                {
+                    timeoutSource.Dispose();
+                    DiscoveryDiagnosticLog.Record($"Pairing request timed out for '{session.Device.Name}'.");
+                    PairingStateChanged?.Invoke(session.Device with { IsPaired = false }, false);
+                }
+            }
+            catch (OperationCanceledException) { }
+        });
+    }
+
+    private static void CancelPairingTimeout(PeerSession session)
+    {
+        var timeout = session.PairingTimeout;
+        session.PairingTimeout = null;
+        if (timeout is not null)
+        {
+            timeout.Cancel();
+            timeout.Dispose();
+        }
+    }
+
+    private string GetVerificationCode(PeerSession session, long timestamp)
+    {
+        using var remoteCertificate = X509CertificateLoader.LoadCertificate(session.Device.CertificateDer);
+        return PairingProtocol.GetVerificationCode(_identity.Certificate, remoteCertificate, timestamp);
+    }
+
+    private async Task SendPacketAsync(PeerSession session, byte[] packet)
+    {
+        await session.SendLock.WaitAsync(_shutdown.Token);
+        try
+        {
+            await WriteLineAsync(session.Stream, packet, _shutdown.Token);
+        }
+        finally
+        {
+            session.SendLock.Release();
+        }
     }
 
     public void Start()
@@ -199,7 +410,23 @@ internal sealed class DeviceDiscoveryService : IDisposable
             sslStream = new SslStream(
                 networkStream,
                 leaveInnerStreamOpen: true,
-                (_, certificate, _, _) => certificate is not null);
+                (_, certificate, _, _) =>
+                {
+                    if (certificate is null) return false;
+                    try
+                    {
+                        var der = certificate.GetRawCertData();
+                        using var candidate = X509CertificateLoader.LoadCertificate(der);
+                        ValidatePeerCertificate(candidate, plainIdentity.DeviceId);
+                        return !_trustedDevices.Contains(plainIdentity.DeviceId) ||
+                               _trustedDevices.MatchesCertificate(plainIdentity.DeviceId, der);
+                    }
+                    catch (Exception validationError)
+                    {
+                        DiscoveryDiagnosticLog.Record($"Peer certificate rejected for '{plainIdentity.DeviceName}': {validationError.Message}");
+                        return false;
+                    }
+                });
 
             // KDE Connect deliberately inverts TLS roles relative to TCP roles:
             // Android initiated this TCP connection, so Android is the TLS server.
@@ -279,14 +506,14 @@ internal sealed class DeviceDiscoveryService : IDisposable
                     : "неизвестный адрес",
                 secureIdentity.ProtocolVersion,
                 Convert.ToHexString(SHA256.HashData(certificateDer)),
-                certificateDer);
+                certificateDer,
+                _trustedDevices.MatchesCertificate(secureIdentity.DeviceId, certificateDer));
 
-            session = new PeerSession(peer, client, sslStream);
+            session = new PeerSession(peer, client, sslStream,
+                peer.IsPaired ? PairingState.Paired : PairingState.NotPaired);
             RegisterPeer(session);
 
-            // Keep the TLS link alive while the Android device is visible. Pairing and
-            // clipboard packets are deliberately not handled in this discovery stage.
-            await ReadPeerPacketsAsync(sslStream, cancellationToken);
+            await ReadPeerPacketsAsync(session, cancellationToken);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
@@ -355,13 +582,103 @@ internal sealed class DeviceDiscoveryService : IDisposable
         }
     }
 
-    private async Task ReadPeerPacketsAsync(Stream stream, CancellationToken cancellationToken)
+    private async Task ReadPeerPacketsAsync(PeerSession session, CancellationToken cancellationToken)
     {
         while (!cancellationToken.IsCancellationRequested)
         {
-            // Consume bounded packet headers to keep the TLS stream healthy. This
-            // stage intentionally does not act on pairing or clipboard packets.
-            await ReadLineAsync(stream, cancellationToken);
+            var line = await ReadLineAsync(session.Stream, cancellationToken);
+            if (PairingProtocol.TryParse(Encoding.UTF8.GetBytes(line), out var pair, out var timestamp))
+            {
+                await HandlePairingPacketAsync(session, pair, timestamp);
+            }
+            else
+            {
+                DiscoveryDiagnosticLog.Record($"Ignored unsupported packet from '{session.Device.Name}'.");
+            }
+        }
+    }
+
+    private async Task HandlePairingPacketAsync(PeerSession session, bool pair, long? timestamp)
+    {
+        if (!pair)
+        {
+            var wasPaired = false;
+            var wasPending = false;
+            lock (session.SyncRoot)
+            {
+                wasPaired = session.PairingState == PairingState.Paired;
+                wasPending = session.PairingState is PairingState.Requested or PairingState.RequestedByPeer;
+                if (wasPaired || wasPending)
+                {
+                    CancelPairingTimeout(session);
+                    session.PairingState = PairingState.NotPaired;
+                }
+            }
+
+            if (wasPaired)
+            {
+                _trustedDevices.Remove(session.Device.DeviceId);
+                session.Device = session.Device with { IsPaired = false };
+                DiscoveryDiagnosticLog.Record($"Peer unpaired '{session.Device.Name}'.");
+                PairingStateChanged?.Invoke(session.Device, false);
+            }
+            else if (wasPending)
+            {
+                PairingStateChanged?.Invoke(session.Device with { IsPaired = false }, false);
+            }
+            return;
+        }
+
+        bool incomingRequest = false;
+        bool crossedRequest = false;
+        bool completed = false;
+        string? verificationCode = null;
+
+        lock (session.SyncRoot)
+        {
+            switch (session.PairingState)
+            {
+                case PairingState.NotPaired:
+                    if (timestamp is null || !PairingProtocol.IsTimestampValid(timestamp.Value))
+                    {
+                        DiscoveryDiagnosticLog.Record($"Rejected pairing request from '{session.Device.Name}': missing or invalid timestamp.");
+                        return;
+                    }
+
+                    session.PairingTimestamp = timestamp.Value;
+                    session.PairingState = PairingState.RequestedByPeer;
+                    StartPairingTimeout(session, TimeSpan.FromSeconds(25), PairingState.RequestedByPeer);
+                    verificationCode = GetVerificationCode(session, session.PairingTimestamp);
+                    incomingRequest = true;
+                    break;
+
+                case PairingState.Requested:
+                    CancelPairingTimeout(session);
+                    session.PairingState = PairingState.Paired;
+                    completed = true;
+                    break;
+
+                case PairingState.RequestedByPeer:
+                    crossedRequest = true;
+                    break;
+
+                case PairingState.Paired:
+                    return;
+            }
+        }
+
+        if (incomingRequest && verificationCode is not null)
+        {
+            DiscoveryDiagnosticLog.Record($"Incoming pairing request from '{session.Device.Name}'.");
+            PairingRequestReceived?.Invoke(session.Device, verificationCode);
+        }
+        else if (crossedRequest)
+        {
+            await AcceptPairingAsync(session);
+        }
+        else if (completed)
+        {
+            CompletePairing(session);
         }
     }
 
@@ -742,17 +1059,36 @@ internal sealed class DeviceDiscoveryService : IDisposable
         string? TargetDeviceId,
         int? TargetProtocolVersion);
 
+    private enum PairingState
+    {
+        NotPaired,
+        Requested,
+        RequestedByPeer,
+        Paired
+    }
+
     private sealed class PeerSession(
         DiscoveredDevice device,
         TcpClient client,
-        SslStream stream) : IDisposable
+        SslStream stream,
+        PairingState pairingState) : IDisposable
     {
-        public DiscoveredDevice Device { get; } = device;
+        public DiscoveredDevice Device { get; set; } = device;
+        public TcpClient Client { get; } = client;
+        public SslStream Stream { get; } = stream;
+        public object SyncRoot { get; } = new();
+        public SemaphoreSlim SendLock { get; } = new(1, 1);
+        public PairingState PairingState { get; set; } = pairingState;
+        public long PairingTimestamp { get; set; }
+        public CancellationTokenSource? PairingTimeout { get; set; }
 
         public void Dispose()
         {
-            stream.Dispose();
-            client.Dispose();
+            PairingTimeout?.Cancel();
+            PairingTimeout?.Dispose();
+            SendLock.Dispose();
+            Stream.Dispose();
+            Client.Dispose();
         }
     }
 }

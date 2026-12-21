@@ -428,7 +428,8 @@ internal sealed class DeviceDiscoveryService : IDisposable
     private void HandleUdpIdentity(byte[] payload, IPEndPoint remoteEndpoint)
     {
         if (remoteEndpoint.Address.AddressFamily != AddressFamily.InterNetwork ||
-            IPAddress.IsLoopback(remoteEndpoint.Address))
+            IPAddress.IsLoopback(remoteEndpoint.Address) ||
+            IsLocalInterfaceAddress(remoteEndpoint.Address))
         {
             return;
         }
@@ -452,6 +453,34 @@ internal sealed class DeviceDiscoveryService : IDisposable
 
         RememberKnownPeer(identity, remoteEndpoint.Address);
         TryStartOutboundConnection(identity, remoteEndpoint.Address, identity.TcpPort.Value, "UDP discovery");
+    }
+
+    private static bool IsLocalInterfaceAddress(IPAddress address)
+    {
+        foreach (var networkInterface in NetworkInterface.GetAllNetworkInterfaces())
+        {
+            if (networkInterface.OperationalStatus != OperationalStatus.Up)
+            {
+                continue;
+            }
+
+            IPInterfaceProperties properties;
+            try
+            {
+                properties = networkInterface.GetIPProperties();
+            }
+            catch (NetworkInformationException)
+            {
+                continue;
+            }
+
+            if (properties.UnicastAddresses.Any(unicast => unicast.Address.Equals(address)))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private void RememberKnownPeer(IdentityPacket identity, IPAddress address)

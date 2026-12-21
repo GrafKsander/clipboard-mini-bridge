@@ -69,7 +69,7 @@ internal static class ClipboardTextProtocol
                 return false;
             }
 
-            var type = typeElement.GetString();
+            var type = typeElement.GetString() ?? string.Empty;
             if (type == ClipboardPacketType)
             {
                 packet = new ClipboardTextPacket(type, contentElement.GetString() ?? string.Empty, null);

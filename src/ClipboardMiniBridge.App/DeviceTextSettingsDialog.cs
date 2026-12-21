@@ -91,8 +91,7 @@ internal sealed class DeviceTextSettingsDialog : Window
             Content = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap },
             IsChecked = isChecked,
             Margin = new Thickness(0, 0, 0, 12),
-            FontSize = 12,
-            TextWrapping = TextWrapping.Wrap
+            FontSize = 12
         };
         panel.Children.Add(checkBox);
         return checkBox;

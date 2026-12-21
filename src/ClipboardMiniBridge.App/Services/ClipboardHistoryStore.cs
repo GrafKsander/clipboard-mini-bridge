@@ -74,7 +74,8 @@ internal sealed class ClipboardHistoryStore
         string text,
         string? sourceDeviceName = null,
         string? sourceDeviceId = null,
-        DateTimeOffset? createdAtUtc = null)
+        DateTimeOffset? createdAtUtc = null,
+        bool isSensitive = false)
     {
         ArgumentNullException.ThrowIfNull(text);
 
@@ -82,6 +83,7 @@ internal sealed class ClipboardHistoryStore
         {
             ContentType = ClipboardContentType.Text,
             TextContent = text,
+            IsSensitive = isSensitive,
             SourceDeviceName = NormalizeOptional(sourceDeviceName),
             SourceDeviceId = NormalizeOptional(sourceDeviceId),
             CreatedAtUtc = (createdAtUtc ?? DateTimeOffset.UtcNow).ToUniversalTime()

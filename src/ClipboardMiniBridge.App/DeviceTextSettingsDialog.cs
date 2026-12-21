@@ -1,5 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
+using CheckBox = System.Windows.Controls.CheckBox;
+using Panel = System.Windows.Controls.Panel;
 using System.Windows.Media;
 using ClipboardMiniBridge.Models;
 

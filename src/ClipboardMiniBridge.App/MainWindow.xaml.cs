@@ -1317,7 +1317,7 @@ public partial class MainWindow : Window
         {
             MessageBox.Show(
                 this,
-                "Текстовая синхронизация для этого устройства выключена. Включите её в настройках устройства.",
+                "Текстовый плагин для этого устройства выключен. Включите его в настройках устройства.",
                 "Clipboard Mini Bridge",
                 MessageBoxButton.OK,
                 MessageBoxImage.Information);
@@ -1329,7 +1329,7 @@ public partial class MainWindow : Window
         {
             MessageBox.Show(
                 this,
-                "В буфере Windows сейчас нет текста для отправки.",
+                "В буфере Windows сейчас нет текста. Ручная передача изображений появится после реализации сетевого протокола.",
                 "Clipboard Mini Bridge",
                 MessageBoxButton.OK,
                 MessageBoxImage.Information);

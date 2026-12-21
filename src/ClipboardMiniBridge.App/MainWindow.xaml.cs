@@ -141,29 +141,42 @@ public partial class MainWindow : Window
 
     private void OnClipboardChanged(CapturedClipboardContent captured)
     {
-        try
+        if (captured.Text is not null)
         {
-            if (captured.Text is not null)
+            try
             {
                 _historyStore?.AddText(captured.Text, "Этот компьютер");
-                SendTextToEnabledPeers(captured);
             }
-            else if (captured.ImagePng is { Length: > 0 } imageBytes)
+            catch (Exception exception) when (
+                exception is IOException or InvalidDataException or UnauthorizedAccessException)
+            {
+                DiscoveryDiagnosticLog.Record($"Could not save local text history: {exception.Message}");
+            }
+
+            SendTextToEnabledPeers(captured);
+        }
+        else if (captured.ImagePng is { Length: > 0 } imageBytes)
+        {
+            try
             {
                 using var stream = new MemoryStream(imageBytes, writable: false);
                 _historyStore?.AddImage(stream, "image/png", "Этот компьютер");
             }
+            catch (Exception exception) when (
+                exception is IOException or InvalidDataException or UnauthorizedAccessException)
+            {
+                DiscoveryDiagnosticLog.Record($"Could not save local image history: {exception.Message}");
+            }
+        }
 
+        try
+        {
             RefreshHistory();
         }
         catch (Exception exception) when (
             exception is IOException or InvalidDataException or UnauthorizedAccessException)
         {
-            // A failed history write must not prevent clipboard synchronization.
-            if (captured.Text is not null)
-            {
-                SendTextToEnabledPeers(captured);
-            }
+            DiscoveryDiagnosticLog.Record($"Could not refresh local clipboard history: {exception.Message}");
         }
     }
 

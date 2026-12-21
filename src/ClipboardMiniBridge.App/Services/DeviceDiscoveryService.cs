@@ -666,7 +666,7 @@ internal sealed class DeviceDiscoveryService : IDisposable
 
         bool incomingRequest = false;
         bool crossedRequest = false;
-        bool completed = false;
+        PairingState? completionState = null;
         string? verificationCode = null;
 
         lock (session.SyncRoot)
@@ -688,7 +688,7 @@ internal sealed class DeviceDiscoveryService : IDisposable
                     break;
 
                 case PairingState.Requested:
-                    completed = true;
+                    completionState = PairingState.Requested;
                     break;
 
                 case PairingState.RequestedByPeer:
@@ -696,7 +696,7 @@ internal sealed class DeviceDiscoveryService : IDisposable
                     break;
 
                 case PairingState.Accepting:
-                    completed = true;
+                    completionState = PairingState.Accepting;
                     break;
 
                 case PairingState.Paired:
@@ -713,9 +713,9 @@ internal sealed class DeviceDiscoveryService : IDisposable
         {
             await AcceptPairingAsync(session);
         }
-        else if (completed)
+        else if (completionState is not null)
         {
-            await CompletePairingAsync(session, PairingState.Requested);
+            await CompletePairingAsync(session, completionState.Value);
         }
     }
 

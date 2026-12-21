@@ -30,4 +30,6 @@ public sealed record ClipboardHistoryEntry
     public DateTimeOffset CreatedAtUtc { get; init; } = DateTimeOffset.UtcNow;
 
     public bool IsPinned { get; init; }
+
+    public bool IsSensitive { get; init; }
 }

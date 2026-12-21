@@ -387,7 +387,8 @@ internal sealed class DeviceDiscoveryService : IDisposable
     public async Task<bool> SendClipboardImageAsync(
         string deviceId,
         byte[] imageBytes,
-        string mimeType = "image/png")
+        string mimeType = "image/png",
+        string? captureEventId = null)
     {
         ArgumentNullException.ThrowIfNull(imageBytes);
         var session = GetSession(deviceId);
@@ -415,6 +416,11 @@ internal sealed class DeviceDiscoveryService : IDisposable
         var token = transferTimeout.Token;
         var transferId = Guid.NewGuid().ToString("N");
         var checksum = Convert.ToHexString(SHA256.HashData(imageBytes)).ToLowerInvariant();
+        var shortTransferId = transferId[..8];
+        var correlation = captureEventId ?? "untracked";
+        DiscoveryDiagnosticLog.Record(
+            $"Image send started: captureEvent={correlation}, peer='{session.Device.Name}' ({deviceId}), " +
+            $"transfer={shortTransferId}, mime={mimeType}, bytes={imageBytes.Length}, sha256={checksum}.");
 
         try
         {
@@ -487,12 +493,16 @@ internal sealed class DeviceDiscoveryService : IDisposable
 
             await payloadStream.WriteAsync(imageBytes, token);
             await payloadStream.FlushAsync(token);
-            DiscoveryDiagnosticLog.Record($"Sent clipboard image to '{session.Device.Name}'; transfer={transferId[..8]}, mime={mimeType}, bytes={imageBytes.Length}.");
+            DiscoveryDiagnosticLog.Record(
+                $"Sent clipboard image: captureEvent={correlation}, peer='{session.Device.Name}' ({deviceId}), " +
+                $"transfer={shortTransferId}, mime={mimeType}, bytes={imageBytes.Length}, sha256={checksum}.");
             return true;
         }
         catch (Exception exception)
         {
-            DiscoveryDiagnosticLog.Record($"Image send to '{session.Device.Name}' failed: {exception.GetType().Name}: {exception.Message}");
+            DiscoveryDiagnosticLog.Record(
+                $"Image send failed: captureEvent={correlation}, peer='{session.Device.Name}' ({deviceId}), " +
+                $"transfer={shortTransferId}, error={exception.GetType().Name}: {exception.Message}.");
             return false;
         }
         finally

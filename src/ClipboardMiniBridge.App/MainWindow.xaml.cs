@@ -97,6 +97,7 @@ public partial class MainWindow : Window
                 _deviceDiscovery = new DeviceDiscoveryService(app.DeviceIdentity);
                 _deviceDiscovery.DeviceDiscovered += OnDeviceDiscovered;
                 _deviceDiscovery.DeviceUnavailable += OnDeviceUnavailable;
+                _deviceDiscovery.ClipboardTextPacketReceived += OnClipboardTextPacketReceived;
                 _deviceDiscovery.StatusChanged += OnDiscoveryStatusChanged;
                 _deviceDiscovery.PairingRequestReceived += OnPairingRequestReceived;
                 _deviceDiscovery.PairingStateChanged += OnPairingStateChanged;
@@ -122,6 +123,7 @@ public partial class MainWindow : Window
         {
             _deviceDiscovery.DeviceDiscovered -= OnDeviceDiscovered;
             _deviceDiscovery.DeviceUnavailable -= OnDeviceUnavailable;
+            _deviceDiscovery.ClipboardTextPacketReceived -= OnClipboardTextPacketReceived;
             _deviceDiscovery.StatusChanged -= OnDiscoveryStatusChanged;
             _deviceDiscovery.PairingRequestReceived -= OnPairingRequestReceived;
             _deviceDiscovery.PairingStateChanged -= OnPairingStateChanged;
@@ -139,21 +141,17 @@ public partial class MainWindow : Window
 
     private void OnClipboardChanged(CapturedClipboardContent captured)
     {
-        if (_historyStore is null)
-        {
-            return;
-        }
-
         try
         {
             if (captured.Text is not null)
             {
-                _historyStore.AddText(captured.Text, "Этот компьютер");
+                _historyStore?.AddText(captured.Text, "Этот компьютер");
+                SendTextToEnabledPeers(captured);
             }
             else if (captured.ImagePng is { Length: > 0 } imageBytes)
             {
                 using var stream = new MemoryStream(imageBytes, writable: false);
-                _historyStore.AddImage(stream, "image/png", "Этот компьютер");
+                _historyStore?.AddImage(stream, "image/png", "Этот компьютер");
             }
 
             RefreshHistory();
@@ -161,8 +159,123 @@ public partial class MainWindow : Window
         catch (Exception exception) when (
             exception is IOException or InvalidDataException or UnauthorizedAccessException)
         {
-            // A failed capture must not prevent subsequent clipboard changes.
+            // A failed history write must not prevent clipboard synchronization.
+            if (captured.Text is not null)
+            {
+                SendTextToEnabledPeers(captured);
+            }
         }
+    }
+
+    private void SendTextToEnabledPeers(CapturedClipboardContent captured)
+    {
+        if (captured.Text is null || _deviceDiscovery is null)
+        {
+            return;
+        }
+
+        foreach (var device in _connectedDevices.ToArray())
+        {
+            var settings = _settings.GetSettingsForDevice(device.DeviceId);
+            if (!settings.TextPluginEnabled ||
+                !settings.TextAutoShareEnabled ||
+                (captured.IsSensitive && !settings.SendPasswords))
+            {
+                continue;
+            }
+
+            _ = _deviceDiscovery.SendClipboardTextAsync(device.DeviceId, captured.Text);
+        }
+    }
+
+    private void OnClipboardTextPacketReceived(DiscoveredDevice device, ClipboardTextPacket packet)
+    {
+        Dispatcher.InvokeAsync(() =>
+        {
+            var settings = _settings.GetSettingsForDevice(device.DeviceId);
+            if (!settings.TextPluginEnabled || _clipboardCapture is null)
+            {
+                return;
+            }
+
+            var current = _clipboardCapture.GetCurrentTextSnapshot();
+            var isConnectPacket = packet.Type == ClipboardTextProtocol.ClipboardConnectPacketType;
+            var timestamp = packet.TimestampUnixMs ?? DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+
+            if (isConnectPacket &&
+                (packet.TimestampUnixMs is null or 0 ||
+                 (current is not null && timestamp < current.Value.TimestampUnixMs)))
+            {
+                DiscoveryDiagnosticLog.Record(
+                    $"Ignored stale/unknown clipboard.connect from '{device.Name}': incoming={packet.TimestampUnixMs}, local={current?.TimestampUnixMs}.");
+                return;
+            }
+
+            if (current is not null &&
+                string.Equals(current.Value.Text, packet.Content, StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            try
+            {
+                _clipboardCapture.SetText(packet.Content, timestamp);
+                _historyStore?.AddText(
+                    packet.Content,
+                    device.Name,
+                    device.DeviceId,
+                    DateTimeOffset.FromUnixTimeMilliseconds(timestamp));
+                RefreshHistory();
+            }
+            catch (Exception exception) when (
+                exception is IOException or InvalidDataException or UnauthorizedAccessException or
+                InvalidOperationException or System.Runtime.InteropServices.ExternalException)
+            {
+                DiscoveryDiagnosticLog.Record(
+                    $"Could not apply received clipboard text from '{device.Name}': {exception.Message}");
+            }
+        });
+    }
+
+    private async Task SendConnectClipboardToDeviceAsync(string deviceId)
+    {
+        if (_deviceDiscovery is null || _clipboardCapture is null)
+        {
+            return;
+        }
+
+        var settings = _settings.GetSettingsForDevice(deviceId);
+        if (!settings.TextPluginEnabled)
+        {
+            return;
+        }
+
+        var snapshot = _clipboardCapture.GetCurrentTextSnapshot();
+        if (snapshot is null ||
+            (snapshot.Value.IsSensitive && !settings.SendPasswords))
+        {
+            return;
+        }
+
+        await _deviceDiscovery.SendClipboardTextAsync(
+            deviceId,
+            snapshot.Value.Text,
+            isConnectPacket: true,
+            timestampUnixMs: snapshot.Value.TimestampUnixMs);
+    }
+
+    private DevicePluginSettings GetEditableDeviceSettings(string deviceId)
+    {
+        var current = _settings.GetSettingsForDevice(deviceId);
+        return new DevicePluginSettings
+        {
+            TextPluginEnabled = current.TextPluginEnabled,
+            TextAutoShareEnabled = current.TextAutoShareEnabled,
+            SendPasswords = current.SendPasswords,
+            ImagePluginEnabled = current.ImagePluginEnabled,
+            ImageAutoShareEnabled = current.ImageAutoShareEnabled,
+            MaxImageSizeMB = current.MaxImageSizeMB
+        };
     }
 
     private void RefreshHistory()
@@ -1031,6 +1144,10 @@ public partial class MainWindow : Window
             RemoveDeviceFromCollection(_connectedDevices, device.DeviceId);
             (device.IsPaired ? _connectedDevices : _availableDevices).Add(device);
             UpdateDevicesUi();
+            if (device.IsPaired)
+            {
+                _ = SendConnectClipboardToDeviceAsync(device.DeviceId);
+            }
         });
     }
 
@@ -1082,6 +1199,10 @@ public partial class MainWindow : Window
             var updated = device with { IsPaired = isPaired };
             (isPaired ? _connectedDevices : _availableDevices).Add(updated);
             UpdateDevicesUi();
+            if (isPaired)
+            {
+                _ = SendConnectClipboardToDeviceAsync(device.DeviceId);
+            }
         });
     }
 
@@ -1118,6 +1239,96 @@ public partial class MainWindow : Window
             "Сопряжение KDE Connect",
             MessageBoxButton.OK,
             MessageBoxImage.Information);
+    }
+
+    private async void ManualSendTextButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not System.Windows.Controls.Button { Tag: string deviceId } ||
+            _deviceDiscovery is null ||
+            _clipboardCapture is null)
+        {
+            return;
+        }
+
+        var settings = _settings.GetSettingsForDevice(deviceId);
+        if (!settings.TextPluginEnabled)
+        {
+            MessageBox.Show(
+                this,
+                "Текстовая синхронизация для этого устройства выключена. Включите её в настройках устройства.",
+                "Clipboard Mini Bridge",
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
+            return;
+        }
+
+        var snapshot = _clipboardCapture.GetCurrentTextSnapshot();
+        if (snapshot is null)
+        {
+            MessageBox.Show(
+                this,
+                "В буфере Windows сейчас нет текста для отправки.",
+                "Clipboard Mini Bridge",
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
+            return;
+        }
+
+        if (snapshot.Value.IsSensitive && !settings.SendPasswords)
+        {
+            MessageBox.Show(
+                this,
+                "Отправка содержимого с пометкой менеджера паролей запрещена настройками этого устройства.",
+                "Clipboard Mini Bridge",
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
+            return;
+        }
+
+        var sent = await _deviceDiscovery.SendClipboardTextAsync(deviceId, snapshot.Value.Text);
+        if (!sent)
+        {
+            MessageBox.Show(
+                this,
+                "Не удалось отправить текст. Устройство должно быть подключено и сопряжено.",
+                "Clipboard Mini Bridge",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+        }
+    }
+
+    private void DeviceTextSettingsButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not System.Windows.Controls.Button { Tag: string deviceId })
+        {
+            return;
+        }
+
+        var device = _connectedDevices.FirstOrDefault(item => item.DeviceId == deviceId);
+        if (device is null)
+        {
+            return;
+        }
+
+        var current = GetEditableDeviceSettings(deviceId);
+        var dialog = new DeviceTextSettingsDialog(device.Name, current)
+        {
+            Owner = this
+        };
+
+        if (dialog.ShowDialog() != true)
+        {
+            return;
+        }
+
+        var wasEnabled = current.TextPluginEnabled;
+        _settings.DeviceSettings[deviceId] = dialog.Result;
+        SaveApplicationSettings();
+
+        if (!wasEnabled && dialog.Result.TextPluginEnabled)
+        {
+            _ = SendConnectClipboardToDeviceAsync(deviceId);
+        }
     }
 
     private void UnpairDeviceButton_Click(object sender, RoutedEventArgs e)

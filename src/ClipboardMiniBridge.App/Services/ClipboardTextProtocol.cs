@@ -10,6 +10,7 @@ internal static class ClipboardTextProtocol
 {
     public const string ClipboardPacketType = "kdeconnect.clipboard";
     public const string ClipboardConnectPacketType = "kdeconnect.clipboard.connect";
+    private const int MaximumPacketLineBytes = 512 * 1024;
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -41,7 +42,13 @@ internal static class ClipboardTextProtocol
             body
         }, JsonOptions);
 
-        return Encoding.UTF8.GetBytes(json + "\n");
+        var line = Encoding.UTF8.GetBytes(json + "\n");
+        if (line.Length - 1 > MaximumPacketLineBytes)
+        {
+            throw new InvalidDataException("The clipboard text packet exceeds the 512 KiB packet-header limit.");
+        }
+
+        return line;
     }
 
     public static bool TryParse(string json, out ClipboardTextPacket? packet)

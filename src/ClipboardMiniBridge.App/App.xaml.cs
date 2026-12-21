@@ -10,6 +10,7 @@ namespace ClipboardMiniBridge;
 public partial class App : Application
 {
     private Forms.NotifyIcon? _trayIcon;
+    private Icon? _trayAppIcon;
 
     internal Services.DeviceIdentity? DeviceIdentity { get; private set; }
 
@@ -34,6 +35,11 @@ public partial class App : Application
         }
 
         MainWindow = new ClipboardMiniBridge.MainWindow();
+        var iconPath = Path.Combine(AppContext.BaseDirectory, "Assets", "ClipboardMiniBridge.ico");
+        if (File.Exists(iconPath))
+        {
+            MainWindow.Icon = new System.Windows.Media.Imaging.BitmapImage(new Uri(iconPath));
+        }
         MainWindow.Show();
         InitializeTrayIcon();
     }
@@ -48,11 +54,23 @@ public partial class App : Application
         _trayIcon = new Forms.NotifyIcon
         {
             Text = "Clipboard Mini Bridge",
-            Icon = SystemIcons.Application,
+            Icon = LoadApplicationIcon(),
             ContextMenuStrip = menu,
             Visible = true
         };
         _trayIcon.DoubleClick += (_, _) => ShowMainWindow();
+    }
+
+    private Icon LoadApplicationIcon()
+    {
+        var iconPath = Path.Combine(AppContext.BaseDirectory, "Assets", "ClipboardMiniBridge.ico");
+        if (!File.Exists(iconPath))
+        {
+            return SystemIcons.Application;
+        }
+
+        _trayAppIcon = new Icon(iconPath);
+        return _trayAppIcon;
     }
 
     private void ShowMainWindow()
@@ -83,6 +101,10 @@ public partial class App : Application
             _trayIcon.Visible = false;
             _trayIcon.Dispose();
             _trayIcon = null;
+        }
+
+        _trayAppIcon?.Dispose();
+        _trayAppIcon = null;
         }
 
         Shutdown();

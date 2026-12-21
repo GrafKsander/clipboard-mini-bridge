@@ -11,4 +11,8 @@
     <AssemblyName>ClipboardMiniBridge</AssemblyName>
   </PropertyGroup>
 
+  <ItemGroup>
+    <Content Include="Assets\ClipboardMiniBridge.ico" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

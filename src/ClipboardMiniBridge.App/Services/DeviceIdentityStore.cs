@@ -62,10 +62,7 @@ internal static class DeviceIdentityStore
 
         try
         {
-            var certificate = new X509Certificate2(
-                pfxBytes,
-                (string?)null,
-                X509KeyStorageFlags.EphemeralKeySet | X509KeyStorageFlags.Exportable);
+            var certificate = LoadCertificateWithSchannelCompatibleKeyStorage(pfxBytes);
 
             ValidateCertificate(certificate, deviceId, publicCertificateBytes);
             return new DeviceIdentity { DeviceId = deviceId, Certificate = certificate };
@@ -82,13 +79,13 @@ internal static class DeviceIdentityStore
         using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
         var subject = new X500DistinguishedName($"CN={deviceId}, OU=KDE Connect, O=KDE");
         var request = new CertificateRequest(subject, key, HashAlgorithmName.SHA512);
-        var certificate = request.CreateSelfSigned(
+        using var generatedCertificate = request.CreateSelfSigned(
             DateTimeOffset.UtcNow.AddYears(-1),
             DateTimeOffset.UtcNow.AddYears(10));
 
-        var pfxBytes = certificate.Export(X509ContentType.Pfx);
+        var pfxBytes = generatedCertificate.Export(X509ContentType.Pfx);
         var encryptedPrivateKey = Dpapi.Protect(pfxBytes);
-        var publicCertificateBytes = certificate.Export(X509ContentType.Cert);
+        var publicCertificateBytes = generatedCertificate.Export(X509ContentType.Cert);
 
         try
         {
@@ -101,8 +98,29 @@ internal static class DeviceIdentityStore
             CryptographicOperations.ZeroMemory(pfxBytes);
         }
 
-        ValidateCertificate(certificate, deviceId, publicCertificateBytes);
-        return new DeviceIdentity { DeviceId = deviceId, Certificate = certificate };
+        var certificate = LoadCertificateWithSchannelCompatibleKeyStorage(pfxBytes);
+        try
+        {
+            ValidateCertificate(certificate, deviceId, publicCertificateBytes);
+            return new DeviceIdentity { DeviceId = deviceId, Certificate = certificate };
+        }
+        catch
+        {
+            certificate.Dispose();
+            throw;
+        }
+    }
+
+    private static X509Certificate2 LoadCertificateWithSchannelCompatibleKeyStorage(byte[] pfxBytes)
+    {
+        // Windows Schannel cannot use an in-memory-only client certificate key.
+        // Import into the current user's temporary key store instead. The key
+        // remains available to Schannel while this certificate is alive, and
+        // .NET removes the temporary key when the certificate is disposed.
+        return new X509Certificate2(
+            pfxBytes,
+            (string?)null,
+            X509KeyStorageFlags.UserKeySet | X509KeyStorageFlags.Exportable);
     }
 
     private static void ValidateCertificate(

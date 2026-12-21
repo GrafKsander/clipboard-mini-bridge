@@ -40,7 +40,6 @@ internal sealed class ClipboardCaptureService : IDisposable
     public (string Text, long TimestampUnixMs, bool IsSensitive)? GetCurrentTextSnapshot()
     {
         VerifyDispatcher();
-        CaptureCurrentClipboard();
         return _currentText is null
             ? null
             : (_currentText, _currentTextTimestampUnixMs, _currentTextIsSensitive);

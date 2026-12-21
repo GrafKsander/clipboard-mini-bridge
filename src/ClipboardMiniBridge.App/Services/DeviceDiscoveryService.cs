@@ -31,6 +31,7 @@ internal sealed class DeviceDiscoveryService : IDisposable
         new("^[A-Za-z0-9_-]{32,38}$", RegexOptions.Compiled);
 
     private readonly DeviceIdentity _identity;
+    private readonly SslStreamCertificateContext _clientCertificateContext;
     private readonly TrustedDeviceStore _trustedDevices;
     private readonly string _deviceName;
     private readonly CancellationTokenSource _shutdown = new();
@@ -55,6 +56,13 @@ internal sealed class DeviceDiscoveryService : IDisposable
     public DeviceDiscoveryService(DeviceIdentity identity)
     {
         _identity = identity;
+        // Create the Schannel certificate context once and reuse it for every
+        // outbound TLS-client handshake. KDE Connect requires mutual TLS:
+        // the Android peer must receive this device certificate.
+        _clientCertificateContext = SslStreamCertificateContext.Create(
+            identity.Certificate,
+            additionalCertificates: null,
+            offline: true);
         _trustedDevices = new TrustedDeviceStore();
         _deviceName = CreateDeviceName(Environment.MachineName);
     }
@@ -472,34 +480,10 @@ internal sealed class DeviceDiscoveryService : IDisposable
                 new SslClientAuthenticationOptions
                 {
                     TargetHost = plainIdentity.DeviceId,
-                    ClientCertificates = new X509CertificateCollection { _identity.Certificate },
-                    // Android requests a client certificate while it is the TLS server
-                    // for an unpaired peer. Schannel may otherwise decline to send the
-                    // certificate when the server's acceptable-issuer list is empty.
-                    // KDE Connect uses self-signed device certificates, so select our
-                    // already-persisted identity explicitly instead of relying on issuer
-                    // matching or silently completing TLS without a peer certificate.
-                    LocalCertificateSelectionCallback = (_, _, localCertificates, _, _) =>
-                    {
-                        var selected = localCertificates
-                            .OfType<X509Certificate2>()
-                            .FirstOrDefault(certificate =>
-                                string.Equals(
-                                    certificate.Thumbprint,
-                                    _identity.Certificate.Thumbprint,
-                                    StringComparison.OrdinalIgnoreCase));
-
-                        if (selected is null)
-                        {
-                            DiscoveryDiagnosticLog.Record(
-                                "TLS client-certificate selection callback did not find the persisted Mini Bridge certificate.");
-                            return _identity.Certificate;
-                        }
-
-                        DiscoveryDiagnosticLog.Record(
-                            $"Selected Mini Bridge client certificate for TLS authentication (SHA256={Convert.ToHexString(SHA256.HashData(selected.RawData))}).");
-                        return selected;
-                    },
+                    // Use an explicit certificate context rather than relying on
+                    // Schannel's issuer-list matching for KDE Connect's self-signed
+                    // device certificate.
+                    ClientCertificateContext = _clientCertificateContext,
                     EnabledSslProtocols = SslProtocols.Tls12,
                     CertificateRevocationCheckMode = X509RevocationMode.NoCheck
                 },
@@ -508,8 +492,28 @@ internal sealed class DeviceDiscoveryService : IDisposable
             var remoteCertificate = sslStream.RemoteCertificate
                 ?? throw new AuthenticationException("Android peer did not provide a client certificate.");
 
+            DiscoveryDiagnosticLog.Record(
+                $"TLS authentication result with '{plainIdentity.DeviceName}': " +
+                $"mutual={sslStream.IsMutuallyAuthenticated}, " +
+                $"localCertificate={(sslStream.LocalCertificate is null ? "missing" : "present")}, " +
+                $"remoteCertificate=present.");
+
+            if (!sslStream.IsMutuallyAuthenticated || sslStream.LocalCertificate is null)
+            {
+                throw new AuthenticationException(
+                    "The TLS handshake completed without mutual certificate authentication; " +
+                    "the KDE Connect peer did not receive the Mini Bridge device certificate.");
+            }
+
             var certificateDer = remoteCertificate.Export(X509ContentType.Cert);
             using var parsedCertificate = X509CertificateLoader.LoadCertificate(certificateDer);
+
+            // Match KDE Connect PC: send our secure identity immediately after
+            // TLS, then read and validate the peer's secure identity.
+            await WriteLineAsync(
+                sslStream,
+                CreateIdentityPacket(includeTcpPort: false),
+                handshakeToken);
 
             var secureIdentityLine = await ReadLineAsync(sslStream, handshakeToken);
             if (!TryParseIdentityPacket(secureIdentityLine, out var secureIdentity) ||
@@ -523,13 +527,6 @@ internal sealed class DeviceDiscoveryService : IDisposable
 
             ValidatePeerCertificate(parsedCertificate, secureIdentity.DeviceId);
             DiscoveryDiagnosticLog.Record($"TLS and secure identity validated for '{secureIdentity.DeviceName}' ({secureIdentity.DeviceId}); certificate SHA256={Convert.ToHexString(SHA256.HashData(certificateDer))}.");
-
-            // Protocol v8 exchanges identity again inside TLS. The Android peer sends
-            // its secure identity first and waits for ours.
-            await WriteLineAsync(
-                sslStream,
-                CreateIdentityPacket(includeTcpPort: false),
-                handshakeToken);
             handshakeTimeout.CancelAfter(Timeout.InfiniteTimeSpan);
 
             var peer = new DiscoveredDevice(

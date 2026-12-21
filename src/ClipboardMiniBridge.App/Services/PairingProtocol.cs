@@ -88,8 +88,12 @@ internal static class PairingProtocol
         X509Certificate2 remoteCertificate,
         long timestamp)
     {
-        var localKey = localCertificate.GetPublicKey();
-        var remoteKey = remoteCertificate.GetPublicKey();
+        using var localEcdsa = localCertificate.GetECDsaPublicKey()
+            ?? throw new CryptographicException("Local KDE Connect certificate has no ECDSA public key.");
+        using var remoteEcdsa = remoteCertificate.GetECDsaPublicKey()
+            ?? throw new CryptographicException("Peer KDE Connect certificate has no ECDSA public key.");
+        var localKey = localEcdsa.ExportSubjectPublicKeyInfo();
+        var remoteKey = remoteEcdsa.ExportSubjectPublicKeyInfo();
 
         // Matches PairingHandler.sortedConcat() in the Android fork exactly:
         // the lexicographically larger unsigned byte array is concatenated first.

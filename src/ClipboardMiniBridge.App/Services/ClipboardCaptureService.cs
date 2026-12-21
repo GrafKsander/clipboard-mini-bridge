@@ -378,14 +378,30 @@ internal sealed class ClipboardCaptureService : IDisposable
 
         var width = checked((int)normalized.PixelWidth);
         var height = checked((int)normalized.PixelHeight);
-        var stride = checked(width * 4);
-        var pixels = new byte[checked(stride * height)];
-        normalized.CopyPixels(pixels, stride, 0);
+        var pixelsPerChunk = 256 * 1024;
+        var buffer = new byte[checked(Math.Min(width, pixelsPerChunk) * 4)];
 
         var header = Encoding.UTF8.GetBytes($"image-pixels-bgra32\0{width}x{height}\0");
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         hash.AppendData(header);
-        hash.AppendData(pixels);
+
+        // Hash bounded horizontal chunks so a large decoded bitmap does not
+        // require allocating a second full-size pixel buffer for diagnostics.
+        for (var y = 0; y < height; y++)
+        {
+            for (var x = 0; x < width; x += pixelsPerChunk)
+            {
+                var chunkWidth = Math.Min(pixelsPerChunk, width - x);
+                var chunkBytes = checked(chunkWidth * 4);
+                normalized.CopyPixels(
+                    new Int32Rect(x, y, chunkWidth, 1),
+                    buffer,
+                    chunkBytes,
+                    0);
+                hash.AppendData(buffer, 0, chunkBytes);
+            }
+        }
+
         return Convert.ToHexString(hash.GetHashAndReset());
     }
 

@@ -69,11 +69,6 @@ internal static class DeviceIdentityStore
             ValidateCertificate(certificate, deviceId, publicCertificateBytes);
             return new DeviceIdentity { DeviceId = deviceId, Certificate = certificate };
         }
-        catch
-        {
-            CryptographicOperations.ZeroMemory(pfxBytes);
-            throw;
-        }
         finally
         {
             CryptographicOperations.ZeroMemory(pfxBytes);
@@ -199,6 +194,7 @@ internal static class DeviceIdentityStore
         {
             if (blob.Data != IntPtr.Zero)
             {
+                Marshal.Copy(new byte[blob.Size], 0, blob.Data, blob.Size);
                 Marshal.FreeHGlobal(blob.Data);
                 blob = default;
             }

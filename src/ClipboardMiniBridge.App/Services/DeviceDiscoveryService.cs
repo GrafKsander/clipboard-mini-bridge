@@ -79,6 +79,20 @@ internal sealed class DeviceDiscoveryService : IDisposable
         _deviceName = CreateDeviceName(Environment.MachineName);
     }
 
+    public IReadOnlyList<TrustedDeviceRecord> GetTrustedDevices() => _trustedDevices.GetAll();
+
+    public void RevokeTrustedDevice(string deviceId)
+    {
+        var session = GetSession(deviceId);
+        if (session is not null)
+        {
+            Unpair(deviceId);
+            return;
+        }
+
+        _trustedDevices.Remove(deviceId);
+    }
+
     public string? RequestPairing(string deviceId)
     {
         var session = GetSession(deviceId);

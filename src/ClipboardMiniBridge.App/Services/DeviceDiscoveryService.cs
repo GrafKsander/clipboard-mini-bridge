@@ -43,6 +43,7 @@ internal sealed class DeviceDiscoveryService : IDisposable
     private int _tcpPort;
     private bool _started;
     private bool _disposed;
+    private bool _hasLoggedBroadcastTargets;
 
     public event Action<DiscoveredDevice>? DeviceDiscovered;
     public event Action<string>? DeviceUnavailable;
@@ -68,12 +69,14 @@ internal sealed class DeviceDiscoveryService : IDisposable
             _listener.Start(backlog: 32);
             _started = true;
 
-            SetStatus($"Поиск устройств в локальной сети активен · TCP {_tcpPort}");
+            DiscoveryDiagnosticLog.Record($"Discovery started. DeviceName='{_deviceName}', DeviceId='{_identity.DeviceId}', TCP listener=0.0.0.0:{_tcpPort}, UDP discovery port={UdpPort}.");
+            SetStatus($"Поиск активен · UDP {UdpPort} · TCP {_tcpPort}");
             _acceptTask = AcceptLoopAsync(_shutdown.Token);
             _broadcastTask = BroadcastLoopAsync(_shutdown.Token);
         }
         catch (Exception exception)
         {
+            DiscoveryDiagnosticLog.Record($"Discovery startup failed: {exception.GetType().Name}: {exception.Message}");
             _listener?.Stop();
             _listener = null;
             SetStatus($"Не удалось запустить сетевое обнаружение: {exception.Message}");
@@ -135,6 +138,9 @@ internal sealed class DeviceDiscoveryService : IDisposable
                 continue;
             }
 
+            var remote = client.Client.RemoteEndPoint?.ToString() ?? "unknown";
+            DiscoveryDiagnosticLog.Record($"Incoming TCP connection from {remote}.");
+
             if (!_connectionSlots.Wait(0))
             {
                 client.Dispose();
@@ -182,8 +188,10 @@ internal sealed class DeviceDiscoveryService : IDisposable
                 plainIdentity is null ||
                 !IsTargetedAtThisDevice(plainIdentity))
             {
+                DiscoveryDiagnosticLog.Record($"Rejected initial TCP identity from {client.Client.RemoteEndPoint}: invalid packet, unsupported protocol, or target mismatch.");
                 return;
             }
+            DiscoveryDiagnosticLog.Record($"Initial identity received from '{plainIdentity.DeviceName}' ({plainIdentity.DeviceId}), protocol {plainIdentity.ProtocolVersion}, via {client.Client.RemoteEndPoint}.");
 
             // Android initiates TLS after sending its first, unencrypted identity line.
             // The certificate is intentionally accepted provisionally here; its CN,
@@ -197,6 +205,7 @@ internal sealed class DeviceDiscoveryService : IDisposable
             // Android initiated this TCP connection, so Android is the TLS server.
             // We authenticate as the TLS client and provide our persistent certificate
             // when Android requests the client certificate.
+            DiscoveryDiagnosticLog.Record($"Starting TLS 1.2 handshake with '{plainIdentity.DeviceName}' ({plainIdentity.DeviceId}).");
             await sslStream.AuthenticateAsClientAsync(
                 new SslClientAuthenticationOptions
                 {
@@ -224,6 +233,7 @@ internal sealed class DeviceDiscoveryService : IDisposable
             }
 
             ValidatePeerCertificate(parsedCertificate, secureIdentity.DeviceId);
+            DiscoveryDiagnosticLog.Record($"TLS and secure identity validated for '{secureIdentity.DeviceName}' ({secureIdentity.DeviceId}); certificate SHA256={Convert.ToHexString(SHA256.HashData(certificateDer))}.");
 
             // Protocol v8 exchanges identity again inside TLS. The Android peer sends
             // its secure identity first and waits for ours.
@@ -256,12 +266,14 @@ internal sealed class DeviceDiscoveryService : IDisposable
         }
         catch (Exception exception)
         {
+            DiscoveryDiagnosticLog.Record($"TCP/TLS discovery failed for {client.Client.RemoteEndPoint}: {exception.GetType().Name}: {exception.Message}");
             Debug.WriteLine($"KDE Connect peer handshake ended: {exception}");
         }
         finally
         {
             if (session is not null)
             {
+                DiscoveryDiagnosticLog.Record($"Peer disconnected: '{session.Device.Name}' ({session.Device.DeviceId}) at {session.Device.Address}.");
                 RemovePeer(session);
                 session.Dispose();
             }
@@ -377,6 +389,7 @@ internal sealed class DeviceDiscoveryService : IDisposable
             }
             catch (Exception exception)
             {
+                DiscoveryDiagnosticLog.Record($"UDP identity broadcast failed: {exception.GetType().Name}: {exception.Message}");
                 Debug.WriteLine($"KDE Connect UDP broadcast failed: {exception}");
                 SetStatus($"Поиск активен, но не удалось отправить UDP-объявление: {exception.Message}");
             }
@@ -400,9 +413,16 @@ internal sealed class DeviceDiscoveryService : IDisposable
             EnableBroadcast = true
         };
 
-        foreach (var address in GetBroadcastAddresses())
+        var addresses = GetBroadcastAddresses();
+        foreach (var address in addresses)
         {
             udpClient.Send(packet, packet.Length, new IPEndPoint(address, UdpPort));
+        }
+
+        if (!_hasLoggedBroadcastTargets)
+        {
+            DiscoveryDiagnosticLog.Record($"UDP identity broadcast sent to {addresses.Count} destination(s) on port {UdpPort}: {string.Join(", ", addresses)}.");
+            _hasLoggedBroadcastTargets = true;
         }
     }
 

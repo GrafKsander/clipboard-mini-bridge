@@ -74,6 +74,7 @@ internal sealed class DeviceDiscoveryService : IDisposable
     public event Action<DiscoveredDevice, bool>? PairingStateChanged;
     public event Action<DiscoveredDevice, ClipboardTextPacket>? ClipboardTextPacketReceived;
     public event Action<DiscoveredDevice, ClipboardImagePacket>? ClipboardImagePacketReceived;
+    public Func<string, bool>? IsImagePluginEnabledForDevice { get; set; }
 
     public DeviceDiscoveryService(DeviceIdentity identity)
     {
@@ -410,7 +411,7 @@ internal sealed class DeviceDiscoveryService : IDisposable
         TcpClient? payloadClient = null;
         SslStream? payloadStream = null;
         using var transferTimeout = CancellationTokenSource.CreateLinkedTokenSource(_shutdown.Token);
-        transferTimeout.CancelAfter(TimeSpan.FromSeconds(30));
+        transferTimeout.CancelAfter(TimeSpan.FromSeconds(12));
         var token = transferTimeout.Token;
         var transferId = Guid.NewGuid().ToString("N");
         var checksum = Convert.ToHexString(SHA256.HashData(imageBytes)).ToLowerInvariant();
@@ -592,6 +593,12 @@ internal sealed class DeviceDiscoveryService : IDisposable
                     throw new EndOfStreamException($"Image payload ended early ({offset}/{imageBytes.Length} bytes).");
                 }
                 offset += read;
+            }
+
+            var trailingByte = new byte[1];
+            if (await payloadStream.ReadAsync(trailingByte, token) != 0)
+            {
+                throw new InvalidDataException("Incoming image payload contains more bytes than declared.");
             }
 
             var checksum = Convert.ToHexString(SHA256.HashData(imageBytes)).ToLowerInvariant();
@@ -1549,13 +1556,17 @@ internal sealed class DeviceDiscoveryService : IDisposable
                     isPaired = session.PairingState == PairingState.Paired;
                 }
 
-                if (isPaired)
+                if (!isPaired)
+                {
+                    DiscoveryDiagnosticLog.Record($"Ignored clipboard image packet from unpaired device '{session.Device.Name}'.");
+                }
+                else if (IsImagePluginEnabledForDevice?.Invoke(session.Device.DeviceId) == true)
                 {
                     await ReceiveClipboardImageAsync(session, imageHeader);
                 }
                 else
                 {
-                    DiscoveryDiagnosticLog.Record($"Ignored clipboard image packet from unpaired device '{session.Device.Name}'.");
+                    DiscoveryDiagnosticLog.Record($"Ignored clipboard image payload from '{session.Device.Name}': the local image plugin is disabled for this peer.");
                 }
             }
             else if (ClipboardTextProtocol.TryParse(line, out var clipboardPacket) &&

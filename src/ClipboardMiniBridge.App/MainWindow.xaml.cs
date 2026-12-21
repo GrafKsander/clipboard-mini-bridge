@@ -99,6 +99,8 @@ public partial class MainWindow : Window
             try
             {
                 _deviceDiscovery = new DeviceDiscoveryService(app.DeviceIdentity);
+                _deviceDiscovery.IsImagePluginEnabledForDevice =
+                    deviceId => _settings.GetSettingsForDevice(deviceId).ImagePluginEnabled;
                 _deviceDiscovery.DeviceDiscovered += OnDeviceDiscovered;
                 _deviceDiscovery.DeviceUnavailable += OnDeviceUnavailable;
                 _deviceDiscovery.ClipboardTextPacketReceived += OnClipboardTextPacketReceived;

@@ -185,7 +185,7 @@ internal sealed class DeviceDiscoveryService : IDisposable
             return true;
         }
         catch (Exception exception) when (
-            exception is IOException or ObjectDisposedException or OperationCanceledException or InvalidOperationException)
+            exception is IOException or OperationCanceledException or InvalidOperationException)
         {
             DiscoveryDiagnosticLog.Record($"Text clipboard send to '{session.Device.Name}' failed: {exception.Message}");
             return false;
@@ -1125,7 +1125,7 @@ internal sealed class DeviceDiscoveryService : IDisposable
             await WriteLineAsync(sslStream, secureIdentityPacket, handshakeToken);
             DiscoveryDiagnosticLog.Record(
                 $"[{connectionTag}] Sent secure identity: id={_identity.DeviceId}, name='{_deviceName}', " +
-                $"type=desktop, protocol={ProtocolVersion}, incomingCapabilities=0, outgoingCapabilities=0, " +
+                $"type=desktop, protocol={ProtocolVersion}, incomingCapabilities=2, outgoingCapabilities=2, " +
                 $"bytes={secureIdentityPacket.Length}.");
 
             var secureIdentityLine = await ReadLineAsync(sslStream, handshakeToken);

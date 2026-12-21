@@ -482,21 +482,24 @@ internal sealed class DeviceDiscoveryService : IDisposable
         }
     }
 
-    private bool IsPeerConnectedOrConnecting(string deviceId)
+    private bool IsPeerConnected(string deviceId)
     {
-        bool isConnected;
         lock (_peersLock)
         {
-            isConnected = _peers.ContainsKey(deviceId);
+            return _peers.ContainsKey(deviceId);
         }
+    }
 
-        if (isConnected) return true;
-
+    private bool IsOutboundConnectionPending(string deviceId)
+    {
         lock (_outboundLock)
         {
             return _pendingOutboundConnections.Contains(deviceId);
         }
     }
+
+    private bool IsPeerConnectedOrConnecting(string deviceId) =>
+        IsPeerConnected(deviceId) || IsOutboundConnectionPending(deviceId);
 
     private void TryStartOutboundConnection(
         IdentityPacket identity,
@@ -586,7 +589,7 @@ internal sealed class DeviceDiscoveryService : IDisposable
             {
                 if (cancellationToken.IsCancellationRequested) break;
 
-                if (IsPeerConnectedOrConnecting(peer.Identity.DeviceId))
+                if (IsPeerConnected(peer.Identity.DeviceId))
                 {
                     lock (_knownPeersLock)
                     {
@@ -598,6 +601,13 @@ internal sealed class DeviceDiscoveryService : IDisposable
                             };
                         }
                     }
+                    continue;
+                }
+
+                // A handshake may still be in progress. Leave its retry deadline
+                // intact so a failed attempt can be retried after the pending flag clears.
+                if (IsOutboundConnectionPending(peer.Identity.DeviceId))
+                {
                     continue;
                 }
 

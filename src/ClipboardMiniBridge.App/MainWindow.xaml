@@ -467,7 +467,7 @@
                 </ScrollViewer>
             </Grid>
 
-            <!-- Devices section: real discovery and pairing will populate these empty groups -->
+            <!-- Devices section: available peers are discovered through KDE Connect LAN identity exchange -->
             <Grid x:Name="DevicesSection" Grid.Row="1" Grid.Column="1" Visibility="Collapsed" Margin="16,12">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                     <StackPanel>
@@ -491,7 +491,7 @@
                                 <TextBlock Text="Пока нет подключённых устройств"
                                            FontSize="12" Foreground="{DynamicResource BodyTextBrush}"
                                            HorizontalAlignment="Center" Margin="0,4,0,5"/>
-                                <TextBlock Text="После обнаружения и сопряжения здесь появятся карточки устройств с кнопкой ручной отправки буфера обмена."
+                                <TextBlock Text="После сопряжения устройства появятся здесь."
                                            FontSize="10" Foreground="{DynamicResource MutedTextBrush}" TextWrapping="Wrap"
                                            TextAlignment="Center" Margin="8,0,8,8"/>
                             </StackPanel>
@@ -503,29 +503,58 @@
                                 <DockPanel LastChildFill="True">
                                     <TextBlock Text="Доступные устройства" FontSize="13"
                                                FontWeight="SemiBold" Foreground="{DynamicResource BodyTextBrush}"/>
-                                    <TextBlock Text="0" DockPanel.Dock="Right" Foreground="{DynamicResource MutedTextBrush}"
-                                               FontSize="11" Margin="8,0,2,0"/>
+                                    <TextBlock x:Name="AvailableDevicesCountText" Text="0" DockPanel.Dock="Right"
+                                               Foreground="{DynamicResource MutedTextBrush}" FontSize="11" Margin="8,0,2,0"/>
                                 </DockPanel>
                             </Expander.Header>
                             <StackPanel Margin="0,10,0,2">
-                                <TextBlock Text="Новых устройств пока не обнаружено"
+                                <TextBlock x:Name="AvailableDevicesEmptyState"
+                                           Text="Новых устройств пока не обнаружено"
                                            FontSize="12" Foreground="{DynamicResource BodyTextBrush}"
                                            HorizontalAlignment="Center" Margin="0,4,0,5"/>
-                                <TextBlock Text="Устройства поблизости появятся здесь после запуска сетевого обнаружения KDE Connect."
-                                           FontSize="10" Foreground="{DynamicResource MutedTextBrush}" TextWrapping="Wrap"
-                                           TextAlignment="Center" Margin="8,0,8,8"/>
+                                <ItemsControl x:Name="AvailableDevicesItemsControl" Visibility="Collapsed">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border Background="{DynamicResource ChipSurfaceBrush}"
+                                                    BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                                                    CornerRadius="10" Padding="11" Margin="0,0,0,8">
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="*"/>
+                                                        <ColumnDefinition Width="Auto"/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <StackPanel Grid.Column="0">
+                                                        <TextBlock Text="{Binding Name}" FontSize="12"
+                                                                   FontWeight="SemiBold"
+                                                                   Foreground="{DynamicResource PrimaryTextBrush}"/>
+                                                        <TextBlock Text="{Binding Details}" FontSize="10"
+                                                                   Foreground="{DynamicResource SecondaryTextBrush}"
+                                                                   Margin="0,3,0,0"/>
+                                                    </StackPanel>
+                                                    <TextBlock Grid.Column="1" Text="{Binding Status}"
+                                                               FontSize="9" Foreground="{DynamicResource MutedTextBrush}"
+                                                               VerticalAlignment="Center" Margin="8,0,0,0"/>
+                                                </Grid>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <TextBlock Text="Устройства обнаруживаются через KDE Connect в локальной сети. Пока они не сопряжены, обмен буфером отключён."
+                                           FontSize="10" Foreground="{DynamicResource MutedTextBrush}"
+                                           TextWrapping="Wrap" TextAlignment="Center" Margin="8,8,8,2"/>
                             </StackPanel>
                         </Expander>
 
                         <Border Background="{DynamicResource ChipSurfaceBrush}" CornerRadius="10" Padding="12">
-                            <TextBlock Text="Обнаружение, сопряжение и индивидуальные настройки плагинов ещё не подключены. Android-плагины по-прежнему включаются вручную на самом Android-устройстве."
-                                       FontSize="10" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap"/>
+                            <TextBlock x:Name="DiscoveryStatusText"
+                                       Text="Сетевое обнаружение запускается…"
+                                       FontSize="10" Foreground="{DynamicResource SecondaryTextBrush}"
+                                       TextWrapping="Wrap"/>
                         </Border>
                     </StackPanel>
                 </ScrollViewer>
             </Grid>
 
-            <!-- Global application settings -->
             <Grid x:Name="SettingsSection" Grid.Row="1" Grid.Column="1" Visibility="Collapsed" Margin="16,12">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                     <StackPanel>

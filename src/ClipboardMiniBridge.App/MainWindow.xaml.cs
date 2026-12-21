@@ -25,6 +25,8 @@ public partial class MainWindow : Window
     private Brush NavigationDefaultForeground => (Brush)FindResource("SecondaryTextBrush");
 
     private readonly ObservableCollection<ClipboardHistoryItemViewModel> _historyItems = new();
+    private readonly ObservableCollection<DiscoveredDevice> _availableDevices = new();
+    private DeviceDiscoveryService? _deviceDiscovery;
     private AppSettings _settings = new();
     private ClipboardHistoryStore? _historyStore;
     private ClipboardCaptureService? _clipboardCapture;
@@ -37,6 +39,7 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         HistoryItemsControl.ItemsSource = _historyItems;
+        AvailableDevicesItemsControl.ItemsSource = _availableDevices;
         LoadWindowSettings();
         InitializeSettingsControls();
 
@@ -46,9 +49,6 @@ public partial class MainWindow : Window
             RefreshHistory();
             _clipboardCapture = new ClipboardCaptureService(this);
             _clipboardCapture.ClipboardChanged += OnClipboardChanged;
-            Loaded += MainWindow_Loaded;
-            Closed += MainWindow_Closed;
-            Microsoft.Win32.SystemEvents.UserPreferenceChanged += SystemEvents_UserPreferenceChanged;
         }
         catch (Exception exception)
         {
@@ -58,6 +58,10 @@ public partial class MainWindow : Window
                 MessageBoxButton.OK,
                 MessageBoxImage.Warning);
         }
+
+        Loaded += MainWindow_Loaded;
+        Closed += MainWindow_Closed;
+        Microsoft.Win32.SystemEvents.UserPreferenceChanged += SystemEvents_UserPreferenceChanged;
 
         LocationChanged += (_, _) =>
         {
@@ -81,11 +85,31 @@ public partial class MainWindow : Window
     private void MainWindow_Loaded(object sender, RoutedEventArgs e)
     {
         _clipboardCapture?.Start();
+
+        if (_deviceDiscovery is null &&
+            Application.Current is App app &&
+            app.DeviceIdentity is not null)
+        {
+            _deviceDiscovery = new DeviceDiscoveryService(app.DeviceIdentity);
+            _deviceDiscovery.DeviceDiscovered += OnDeviceDiscovered;
+            _deviceDiscovery.DeviceUnavailable += OnDeviceUnavailable;
+            _deviceDiscovery.StatusChanged += OnDiscoveryStatusChanged;
+            _deviceDiscovery.Start();
+        }
     }
 
     private void MainWindow_Closed(object? sender, EventArgs e)
     {
         Microsoft.Win32.SystemEvents.UserPreferenceChanged -= SystemEvents_UserPreferenceChanged;
+
+        if (_deviceDiscovery is not null)
+        {
+            _deviceDiscovery.DeviceDiscovered -= OnDeviceDiscovered;
+            _deviceDiscovery.DeviceUnavailable -= OnDeviceUnavailable;
+            _deviceDiscovery.StatusChanged -= OnDiscoveryStatusChanged;
+            _deviceDiscovery.Dispose();
+            _deviceDiscovery = null;
+        }
 
         if (_clipboardCapture is not null)
         {
@@ -932,6 +956,66 @@ public partial class MainWindow : Window
         }
 
         RefreshHistory();
+    }
+
+
+    private void OnDeviceDiscovered(DiscoveredDevice device)
+    {
+        Dispatcher.InvokeAsync(() =>
+        {
+            var existingIndex = -1;
+            for (var index = 0; index < _availableDevices.Count; index++)
+            {
+                if (string.Equals(_availableDevices[index].DeviceId, device.DeviceId, StringComparison.Ordinal))
+                {
+                    existingIndex = index;
+                    break;
+                }
+            }
+
+            if (existingIndex >= 0)
+            {
+                _availableDevices[existingIndex] = device;
+            }
+            else
+            {
+                _availableDevices.Add(device);
+            }
+
+            UpdateAvailableDevicesUi();
+        });
+    }
+
+    private void OnDeviceUnavailable(string deviceId)
+    {
+        Dispatcher.InvokeAsync(() =>
+        {
+            var existing = _availableDevices.FirstOrDefault(
+                device => string.Equals(device.DeviceId, deviceId, StringComparison.Ordinal));
+
+            if (existing is not null)
+            {
+                _availableDevices.Remove(existing);
+            }
+
+            UpdateAvailableDevicesUi();
+        });
+    }
+
+    private void OnDiscoveryStatusChanged(string status)
+    {
+        Dispatcher.InvokeAsync(() => DiscoveryStatusText.Text = status);
+    }
+
+    private void UpdateAvailableDevicesUi()
+    {
+        AvailableDevicesCountText.Text = _availableDevices.Count.ToString();
+        AvailableDevicesEmptyState.Visibility = _availableDevices.Count == 0
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+        AvailableDevicesItemsControl.Visibility = _availableDevices.Count == 0
+            ? Visibility.Collapsed
+            : Visibility.Visible;
     }
 
     protected override void OnClosing(CancelEventArgs e)

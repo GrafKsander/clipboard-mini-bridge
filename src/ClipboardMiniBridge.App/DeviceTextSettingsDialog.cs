@@ -13,7 +13,7 @@ internal sealed class DeviceTextSettingsDialog : Window
 
     public DevicePluginSettings Result { get; private set; }
 
-    public DeviceTextSettingsDialog(string deviceName, DevicePluginSettings settings)
+    public DeviceTextSettingsDialog(Window owner, string deviceName, DevicePluginSettings settings)
     {
         Result = new DevicePluginSettings
         {
@@ -28,10 +28,12 @@ internal sealed class DeviceTextSettingsDialog : Window
         Title = "Настройки буфера обмена";
         Width = 390;
         SizeToContent = SizeToContent.Height;
+        Owner = owner;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         ResizeMode = ResizeMode.NoResize;
         ShowInTaskbar = false;
-        Background = (Brush)new BrushConverter().ConvertFromString("#F8FAFC")!;
+        Background = (Brush)owner.FindResource("SurfaceBrush");
+        Foreground = (Brush)owner.FindResource("BodyTextBrush");
 
         var panel = new StackPanel { Margin = new Thickness(20), MaxWidth = 340 };
         panel.Children.Add(new TextBlock

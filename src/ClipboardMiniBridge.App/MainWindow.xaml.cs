@@ -106,7 +106,7 @@ public partial class MainWindow : Window
             {
                 MessageBox.Show(
                     this,
-                    $"Не удалось загрузить список доверенных устройств. Существующие данные не изменены.\\n\\n{exception.Message}",
+                    $"Не удалось загрузить список доверенных устройств. Существующие данные не изменены.\n\n{exception.Message}",
                     "Clipboard Mini Bridge — сопряжение",
                     MessageBoxButton.OK,
                     MessageBoxImage.Warning);

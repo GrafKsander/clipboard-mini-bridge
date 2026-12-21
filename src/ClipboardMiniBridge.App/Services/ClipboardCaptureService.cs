@@ -190,6 +190,9 @@ internal sealed class ClipboardCaptureService : IDisposable
 
         Clipboard.SetImage(bitmap);
         _lastProgrammaticFingerprint = CreateImageFingerprint(EncodePng(bitmap));
+        _currentText = null;
+        _currentTextTimestampUnixMs = 0;
+        _currentTextIsSensitive = false;
     }
 
     private void VerifyDispatcher()

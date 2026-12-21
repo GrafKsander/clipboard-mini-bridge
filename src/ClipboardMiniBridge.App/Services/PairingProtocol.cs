@@ -70,7 +70,7 @@ internal static class PairingProtocol
 
             return true;
         }
-        catch (JsonException)
+        catch (Exception exception) when (exception is JsonException or InvalidOperationException)
         {
             return false;
         }

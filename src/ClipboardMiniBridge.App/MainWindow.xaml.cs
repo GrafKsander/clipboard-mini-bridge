@@ -227,6 +227,10 @@ public partial class MainWindow : Window
             if (current is not null &&
                 string.Equals(current.Value.Text, packet.Content, StringComparison.Ordinal))
             {
+                if (isConnectPacket)
+                {
+                    _clipboardCapture.UpdateCurrentTextTimestamp(timestamp);
+                }
                 return;
             }
 

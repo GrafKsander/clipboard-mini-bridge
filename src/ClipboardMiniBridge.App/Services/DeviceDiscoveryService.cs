@@ -477,6 +477,8 @@ internal sealed class DeviceDiscoveryService : IDisposable
                 throw new AuthenticationException("Image payload TLS session is not mutually authenticated.");
             }
 
+            DiscoveryDiagnosticLog.Record(
+                $"Incoming image TLS established with '{session.Device.Name}': protocol={payloadStream.SslProtocol}, cipher={payloadStream.NegotiatedCipherSuite}, mutual={payloadStream.IsMutuallyAuthenticated}, remoteThumbprint='{payloadStream.RemoteCertificate.GetCertHashString()}'.");
             var remoteDer = payloadStream.RemoteCertificate.Export(X509ContentType.Cert);
             if (!_trustedDevices.MatchesCertificate(session.Device.DeviceId, remoteDer))
             {
@@ -533,6 +535,9 @@ internal sealed class DeviceDiscoveryService : IDisposable
 
         try
         {
+            DiscoveryDiagnosticLog.Record(
+                $"Starting incoming image transfer from '{session.Device.Name}': transfer={header.TransferId[..Math.Min(8, header.TransferId.Length)]}, mime={header.MimeType}, bytes={header.PayloadSize}, payloadPort={header.PayloadPort}, peerAddress={session.Device.Address}.");
+
             if (!IPAddress.TryParse(session.Device.Address, out var peerAddress) ||
                 peerAddress.AddressFamily != AddressFamily.InterNetwork)
             {
@@ -541,6 +546,7 @@ internal sealed class DeviceDiscoveryService : IDisposable
 
             client = new TcpClient(AddressFamily.InterNetwork) { NoDelay = true };
             await client.ConnectAsync(peerAddress, header.PayloadPort, token);
+            DiscoveryDiagnosticLog.Record($"Incoming image TCP payload connection established to {peerAddress}:{header.PayloadPort}.");
             payloadStream = new SslStream(
                 client.GetStream(),
                 leaveInnerStreamOpen: false,
@@ -561,6 +567,7 @@ internal sealed class DeviceDiscoveryService : IDisposable
                     }
                 });
 
+            DiscoveryDiagnosticLog.Record($"Starting incoming image TLS client handshake with '{session.Device.Name}'.");
             await payloadStream.AuthenticateAsClientAsync(
                 new SslClientAuthenticationOptions
                 {
@@ -594,6 +601,7 @@ internal sealed class DeviceDiscoveryService : IDisposable
                 }
                 offset += read;
             }
+            DiscoveryDiagnosticLog.Record($"Incoming image payload bytes received from '{session.Device.Name}': {offset}/{imageBytes.Length}.");
 
             var trailingByte = new byte[1];
             if (await payloadStream.ReadAsync(trailingByte, token) != 0)
@@ -622,6 +630,21 @@ internal sealed class DeviceDiscoveryService : IDisposable
         {
             payloadStream?.Dispose();
             client?.Dispose();
+        }
+    }
+
+    private static bool IsClipboardImagePacket(string line)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(line, new JsonDocumentOptions { MaxDepth = 16 });
+            return document.RootElement.TryGetProperty("type", out var type) &&
+                   type.ValueKind == JsonValueKind.String &&
+                   type.GetString() == ClipboardImagePacketType;
+        }
+        catch (JsonException)
+        {
+            return false;
         }
     }
 
@@ -1550,6 +1573,8 @@ internal sealed class DeviceDiscoveryService : IDisposable
             else if (TryParseClipboardImageHeader(line, session.Device.DeviceId, out var imageHeader) &&
                      imageHeader is not null)
             {
+                DiscoveryDiagnosticLog.Record(
+                    $"Accepted clipboard image metadata from '{session.Device.Name}': transfer={imageHeader.TransferId[..Math.Min(8, imageHeader.TransferId.Length)]}, mime={imageHeader.MimeType}, bytes={imageHeader.PayloadSize}, payloadPort={imageHeader.PayloadPort}.");
                 bool isPaired;
                 lock (session.SyncRoot)
                 {
@@ -1568,6 +1593,11 @@ internal sealed class DeviceDiscoveryService : IDisposable
                 {
                     DiscoveryDiagnosticLog.Record($"Ignored clipboard image payload from '{session.Device.Name}': the local image plugin is disabled for this peer.");
                 }
+            }
+            else if (IsClipboardImagePacket(line))
+            {
+                DiscoveryDiagnosticLog.Record(
+                    $"Rejected incoming clipboard image metadata from '{session.Device.Name}': packetType matched but required fields or validation failed; jsonBytes={Encoding.UTF8.GetByteCount(line)}.");
             }
             else if (ClipboardTextProtocol.TryParse(line, out var clipboardPacket) &&
                      clipboardPacket is not null)

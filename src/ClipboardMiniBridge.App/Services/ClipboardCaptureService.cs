@@ -14,7 +14,9 @@ namespace ClipboardMiniBridge.Services;
 internal sealed record CapturedClipboardContent(
     string Fingerprint,
     string? Text,
-    byte[]? ImagePng);
+    byte[]? ImagePng,
+    bool IsSensitive = false,
+    long TimestampUnixMs = 0);
 
 /// <summary>
 /// Receives native WM_CLIPBOARDUPDATE notifications. It does not poll the clipboard.
@@ -31,6 +33,18 @@ internal sealed class ClipboardCaptureService : IDisposable
     private bool _disposed;
     private string? _lastObservedFingerprint;
     private string? _lastProgrammaticFingerprint;
+    private string? _currentText;
+    private long _currentTextTimestampUnixMs;
+    private bool _currentTextIsSensitive;
+
+    public (string Text, long TimestampUnixMs, bool IsSensitive)? GetCurrentTextSnapshot()
+    {
+        VerifyDispatcher();
+        CaptureCurrentClipboard();
+        return _currentText is null
+            ? null
+            : (_currentText, _currentTextTimestampUnixMs, _currentTextIsSensitive);
+    }
 
     public event Action<CapturedClipboardContent>? ClipboardChanged;
 
@@ -79,6 +93,7 @@ internal sealed class ClipboardCaptureService : IDisposable
 
         _source.AddHook(WindowMessageHook);
         _started = true;
+        CaptureCurrentClipboard();
     }
 
     private IntPtr WindowMessageHook(
@@ -121,6 +136,9 @@ internal sealed class ClipboardCaptureService : IDisposable
         {
             _lastObservedFingerprint = null;
             _lastProgrammaticFingerprint = null;
+            _currentText = null;
+            _currentTextTimestampUnixMs = 0;
+            _currentTextIsSensitive = false;
             return;
         }
 
@@ -138,16 +156,24 @@ internal sealed class ClipboardCaptureService : IDisposable
         }
 
         _lastProgrammaticFingerprint = null;
+        _currentText = captured.Text;
+        _currentTextTimestampUnixMs = captured.Text is null ? 0 : captured.TimestampUnixMs;
+        _currentTextIsSensitive = captured.Text is not null && captured.IsSensitive;
         ClipboardChanged?.Invoke(captured);
     }
 
-    public void SetText(string text)
+    public void SetText(string text, long timestampUnixMs = 0)
     {
         ArgumentNullException.ThrowIfNull(text);
         VerifyDispatcher();
 
         Clipboard.SetText(text, TextDataFormat.UnicodeText);
         _lastProgrammaticFingerprint = CreateTextFingerprint(text);
+        _currentText = text;
+        _currentTextTimestampUnixMs = timestampUnixMs > 0
+            ? timestampUnixMs
+            : DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        _currentTextIsSensitive = false;
     }
 
     public void SetImage(byte[] pngBytes)
@@ -193,7 +219,8 @@ internal sealed class ClipboardCaptureService : IDisposable
                 return new CapturedClipboardContent(
                     CreateImageFingerprint(png),
                     null,
-                    png);
+                    png,
+                    TimestampUnixMs: DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
             }
         }
 
@@ -205,11 +232,39 @@ internal sealed class ClipboardCaptureService : IDisposable
                 return new CapturedClipboardContent(
                     CreateTextFingerprint(text),
                     text,
-                    null);
+                    null,
+                    IsClipboardContentSensitive(),
+                    DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
             }
         }
 
         return null;
+    }
+
+    private static bool IsClipboardContentSensitive()
+    {
+        try
+        {
+            var data = Clipboard.GetDataObject();
+            if (data is null || !data.GetDataPresent("x-kde-passwordManagerHint"))
+            {
+                return false;
+            }
+
+            var marker = data.GetData("x-kde-passwordManagerHint");
+            return marker switch
+            {
+                string text => string.Equals(text, "secret", StringComparison.OrdinalIgnoreCase),
+                byte[] bytes => string.Equals(Encoding.ASCII.GetString(bytes), "secret", StringComparison.OrdinalIgnoreCase),
+                MemoryStream stream => string.Equals(Encoding.ASCII.GetString(stream.ToArray()), "secret", StringComparison.OrdinalIgnoreCase),
+                _ => false
+            };
+        }
+        catch (Exception exception) when (
+            exception is ExternalException or InvalidOperationException or IOException)
+        {
+            return false;
+        }
     }
 
     private static byte[] EncodePng(BitmapSource bitmap)

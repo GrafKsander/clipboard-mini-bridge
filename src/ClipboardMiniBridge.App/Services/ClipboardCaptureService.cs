@@ -161,6 +161,15 @@ internal sealed class ClipboardCaptureService : IDisposable
         ClipboardChanged?.Invoke(captured);
     }
 
+    public void UpdateCurrentTextTimestamp(long timestampUnixMs)
+    {
+        VerifyDispatcher();
+        if (_currentText is not null && timestampUnixMs > _currentTextTimestampUnixMs)
+        {
+            _currentTextTimestampUnixMs = timestampUnixMs;
+        }
+    }
+
     public void SetText(string text, long timestampUnixMs = 0)
     {
         ArgumentNullException.ThrowIfNull(text);

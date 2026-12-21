@@ -558,6 +558,13 @@ internal sealed class DeviceDiscoveryService : IDisposable
         {
             if (!_knownPeers.TryGetValue(deviceId, out var peer)) return;
 
+            var now = DateTimeOffset.UtcNow;
+            if (peer.NextReconnectAt != DateTimeOffset.MaxValue &&
+                peer.NextReconnectAt > now)
+            {
+                return;
+            }
+
             var delay = peer.ReconnectDelay;
             var nextDelay = delay >= MaximumReconnectDelay
                 ? MaximumReconnectDelay
@@ -565,7 +572,7 @@ internal sealed class DeviceDiscoveryService : IDisposable
 
             _knownPeers[deviceId] = peer with
             {
-                NextReconnectAt = DateTimeOffset.UtcNow + delay,
+                NextReconnectAt = now + delay,
                 ReconnectDelay = nextDelay
             };
         }
@@ -699,6 +706,7 @@ internal sealed class DeviceDiscoveryService : IDisposable
         {
             EndOutboundConnection(identity.DeviceId);
             _connectionSlots.Release();
+            ScheduleReconnect(identity.DeviceId);
         }
     }
 

@@ -38,9 +38,14 @@ internal sealed class DeviceDiscoveryService : IDisposable
     private readonly SemaphoreSlim _connectionSlots = new(16, 16);
     private readonly object _peersLock = new();
     private readonly Dictionary<string, PeerSession> _peers = new();
+    private readonly object _outboundLock = new();
+    private readonly HashSet<string> _pendingOutboundConnections = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, DateTimeOffset> _lastOutboundAttempt = new(StringComparer.Ordinal);
 
     private TcpListener? _listener;
+    private UdpClient? _udpListener;
     private Task? _acceptTask;
+    private Task? _udpReceiveTask;
     private Task? _broadcastTask;
     private int _tcpPort;
     private bool _started;
@@ -321,11 +326,27 @@ internal sealed class DeviceDiscoveryService : IDisposable
         {
             _listener = CreateTcpListener(out _tcpPort);
             _listener.Start(backlog: 32);
-            _started = true;
 
-            DiscoveryDiagnosticLog.Record($"Discovery started. DeviceName='{_deviceName}', DeviceId='{_identity.DeviceId}', TCP listener=0.0.0.0:{_tcpPort}, UDP discovery port={UdpPort}.");
+            try
+            {
+                _udpListener = CreateUdpListener();
+                DiscoveryDiagnosticLog.Record($"UDP discovery listener bound on 0.0.0.0:{UdpPort} with address sharing enabled.");
+            }
+            catch (SocketException exception)
+            {
+                // Keep outbound announcements and the TCP listener available even
+                // when another local process prevents sharing UDP discovery.
+                DiscoveryDiagnosticLog.Record($"UDP discovery listener bind failed on 0.0.0.0:{UdpPort}: {exception.SocketErrorCode}: {exception.Message}");
+            }
+
+            _started = true;
+            DiscoveryDiagnosticLog.Record($"Discovery started. DeviceName='{_deviceName}', DeviceId='{_identity.DeviceId}', TCP listener=0.0.0.0:{_tcpPort}, UDP discovery port={UdpPort}, UDP receive={(_udpListener is null ? "unavailable" : "active")}.");
             SetStatus($"Поиск активен · UDP {UdpPort} · TCP {_tcpPort}");
             _acceptTask = AcceptLoopAsync(_shutdown.Token);
+            if (_udpListener is not null)
+            {
+                _udpReceiveTask = UdpReceiveLoopAsync(_udpListener, _shutdown.Token);
+            }
             _broadcastTask = BroadcastLoopAsync(_shutdown.Token);
         }
         catch (Exception exception)
@@ -334,6 +355,336 @@ internal sealed class DeviceDiscoveryService : IDisposable
             _listener?.Stop();
             _listener = null;
             SetStatus($"Не удалось запустить сетевое обнаружение: {exception.Message}");
+        }
+    }
+
+    private static UdpClient CreateUdpListener()
+    {
+        var listener = new UdpClient(AddressFamily.InterNetwork);
+        try
+        {
+            // Match Android DatagramSocket.reuseAddress and KDE Connect PC's
+            // QUdpSocket::ShareAddress so multiple KDE Connect processes can
+            // attempt to bind the discovery port on the same Windows host.
+            listener.Client.ExclusiveAddressUse = false;
+            listener.Client.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true);
+            listener.EnableBroadcast = true;
+            listener.Client.Bind(new IPEndPoint(IPAddress.Any, UdpPort));
+            return listener;
+        }
+        catch
+        {
+            listener.Dispose();
+            throw;
+        }
+    }
+
+    private async Task UdpReceiveLoopAsync(UdpClient listener, CancellationToken cancellationToken)
+    {
+        while (!cancellationToken.IsCancellationRequested)
+        {
+            UdpReceiveResult datagram;
+            try
+            {
+                datagram = await listener.ReceiveAsync(cancellationToken);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                break;
+            }
+            catch (ObjectDisposedException) when (cancellationToken.IsCancellationRequested)
+            {
+                break;
+            }
+            catch (SocketException exception) when (cancellationToken.IsCancellationRequested)
+            {
+                DiscoveryDiagnosticLog.Record($"UDP discovery listener stopped: {exception.SocketErrorCode}.");
+                break;
+            }
+            catch (SocketException exception)
+            {
+                DiscoveryDiagnosticLog.Record($"UDP discovery receive failed: {exception.SocketErrorCode}: {exception.Message}");
+                continue;
+            }
+
+            try
+            {
+                HandleUdpIdentity(datagram.Buffer, datagram.RemoteEndPoint);
+            }
+            catch (Exception exception)
+            {
+                DiscoveryDiagnosticLog.Record($"UDP identity processing failed from {datagram.RemoteEndPoint}: {exception.GetType().Name}: {exception.Message}");
+            }
+        }
+    }
+
+    private void HandleUdpIdentity(byte[] payload, IPEndPoint remoteEndpoint)
+    {
+        if (remoteEndpoint.Address.AddressFamily != AddressFamily.InterNetwork ||
+            IPAddress.IsLoopback(remoteEndpoint.Address))
+        {
+            return;
+        }
+
+        var message = Encoding.UTF8.GetString(payload);
+        if (!TryParseIdentityPacket(message, out var identity) ||
+            identity is null ||
+            identity.TcpPort is null ||
+            identity.TcpPort is < MinTcpPort or > MaxTcpPort)
+        {
+            return;
+        }
+
+        if (string.Equals(identity.DeviceId, _identity.DeviceId, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        DiscoveryDiagnosticLog.Record(
+            $"UDP identity received from '{identity.DeviceName}' ({identity.DeviceId}) at {remoteEndpoint.Address}, TCP port {identity.TcpPort}, protocol {identity.ProtocolVersion}.");
+
+        if (!TryBeginOutboundConnection(identity.DeviceId))
+        {
+            return;
+        }
+
+        if (!_connectionSlots.Wait(0))
+        {
+            EndOutboundConnection(identity.DeviceId);
+            DiscoveryDiagnosticLog.Record($"Skipped outbound connection to '{identity.DeviceName}': all connection slots are busy.");
+            return;
+        }
+
+        _ = ConnectToDiscoveredDeviceAndReleaseSlotAsync(
+            identity,
+            remoteEndpoint.Address,
+            identity.TcpPort.Value,
+            cancellationToken: _shutdown.Token);
+    }
+
+    private bool TryBeginOutboundConnection(string deviceId)
+    {
+        lock (_outboundLock)
+        {
+            lock (_peersLock)
+            {
+                if (_peers.ContainsKey(deviceId))
+                {
+                    return false;
+                }
+            }
+
+            if (_pendingOutboundConnections.Contains(deviceId))
+            {
+                return false;
+            }
+
+            var now = DateTimeOffset.UtcNow;
+            if (_lastOutboundAttempt.TryGetValue(deviceId, out var lastAttempt) &&
+                now - lastAttempt < TimeSpan.FromSeconds(1))
+            {
+                return false;
+            }
+
+            _pendingOutboundConnections.Add(deviceId);
+            _lastOutboundAttempt[deviceId] = now;
+
+            if (_lastOutboundAttempt.Count > 1024)
+            {
+                foreach (var stale in _lastOutboundAttempt
+                    .Where(entry => now - entry.Value > TimeSpan.FromMinutes(5))
+                    .Select(entry => entry.Key)
+                    .ToArray())
+                {
+                    _lastOutboundAttempt.Remove(stale);
+                }
+            }
+
+            return true;
+        }
+    }
+
+    private void EndOutboundConnection(string deviceId)
+    {
+        lock (_outboundLock)
+        {
+            _pendingOutboundConnections.Remove(deviceId);
+        }
+    }
+
+    private async Task ConnectToDiscoveredDeviceAndReleaseSlotAsync(
+        IdentityPacket identity,
+        IPAddress address,
+        int port,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            await ConnectToDiscoveredDeviceAsync(identity, address, port, cancellationToken);
+        }
+        finally
+        {
+            EndOutboundConnection(identity.DeviceId);
+            _connectionSlots.Release();
+        }
+    }
+
+    private async Task ConnectToDiscoveredDeviceAsync(
+        IdentityPacket plainIdentity,
+        IPAddress address,
+        int port,
+        CancellationToken cancellationToken)
+    {
+        TcpClient? client = null;
+        SslStream? sslStream = null;
+        PeerSession? session = null;
+        using var handshakeTimeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        handshakeTimeout.CancelAfter(TimeSpan.FromSeconds(10));
+        var handshakeToken = handshakeTimeout.Token;
+        var connectionTag = Guid.NewGuid().ToString("N")[..8];
+
+        try
+        {
+            DiscoveryDiagnosticLog.Record(
+                $"[{connectionTag}] Connecting to discovered peer '{plainIdentity.DeviceName}' ({plainIdentity.DeviceId}) at {address}:{port}.");
+
+            client = new TcpClient(AddressFamily.InterNetwork)
+            {
+                NoDelay = true
+            };
+            await client.ConnectAsync(address, port, handshakeToken);
+            client.Client.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.KeepAlive, true);
+            client.ReceiveTimeout = 10_000;
+            client.SendTimeout = 10_000;
+
+            var networkStream = client.GetStream();
+            var connectionIdentity = CreateIdentityPacket(
+                includeTcpPort: false,
+                targetDeviceId: plainIdentity.DeviceId,
+                targetProtocolVersion: plainIdentity.ProtocolVersion);
+            await WriteLineAsync(networkStream, connectionIdentity, handshakeToken);
+
+            // We initiated TCP, so KDE Connect requires the inverse TLS role:
+            // Android is the TLS client and Mini Bridge is the TLS server.
+            // Android sends its encrypted identity first after the handshake.
+            sslStream = new SslStream(
+                networkStream,
+                leaveInnerStreamOpen: true,
+                (_, certificate, _, _) =>
+                {
+                    if (certificate is null) return false;
+                    try
+                    {
+                        var der = certificate.GetRawCertData();
+                        using var candidate = X509CertificateLoader.LoadCertificate(der);
+                        ValidatePeerCertificate(candidate, plainIdentity.DeviceId);
+                        return !_trustedDevices.Contains(plainIdentity.DeviceId) ||
+                               _trustedDevices.MatchesCertificate(plainIdentity.DeviceId, der);
+                    }
+                    catch (Exception validationError)
+                    {
+                        DiscoveryDiagnosticLog.Record($"[{connectionTag}] Peer certificate rejected for '{plainIdentity.DeviceName}': {validationError.Message}");
+                        return false;
+                    }
+                });
+
+            DiscoveryDiagnosticLog.Record(
+                $"[{connectionTag}] Starting TLS 1.2 server handshake with '{plainIdentity.DeviceName}' ({plainIdentity.DeviceId}).");
+            await sslStream.AuthenticateAsServerAsync(
+                new SslServerAuthenticationOptions
+                {
+                    ServerCertificate = _identity.Certificate,
+                    ClientCertificateRequired = true,
+                    EnabledSslProtocols = SslProtocols.Tls12,
+                    CertificateRevocationCheckMode = X509RevocationMode.NoCheck
+                },
+                handshakeToken);
+
+            var remoteCertificate = sslStream.RemoteCertificate
+                ?? throw new AuthenticationException("Android peer did not provide a client certificate.");
+            if (!sslStream.IsMutuallyAuthenticated)
+            {
+                throw new AuthenticationException("The outbound TLS session did not authenticate both KDE Connect device certificates.");
+            }
+
+            var certificateDer = remoteCertificate.Export(X509ContentType.Cert);
+            using var parsedCertificate = X509CertificateLoader.LoadCertificate(certificateDer);
+            ValidatePeerCertificate(parsedCertificate, plainIdentity.DeviceId);
+            if (_trustedDevices.Contains(plainIdentity.DeviceId) &&
+                !_trustedDevices.MatchesCertificate(plainIdentity.DeviceId, certificateDer))
+            {
+                throw new AuthenticationException("The Android certificate does not match the previously paired device certificate.");
+            }
+
+            DiscoveryDiagnosticLog.Record(
+                $"[{connectionTag}] TLS result with '{plainIdentity.DeviceName}': protocol={sslStream.SslProtocol}, cipher={sslStream.NegotiatedCipherSuite}, mutual={sslStream.IsMutuallyAuthenticated}, localCertificate={(sslStream.LocalCertificate is null ? "missing" : "present")}, remoteSubject='{remoteCertificate.Subject}', remoteThumbprint='{remoteCertificate.GetCertHashString()}'.");
+
+            // Android writes its secure identity first for both TCP initiation
+            // directions. Read and validate it before replying with ours.
+            var secureIdentityLine = await ReadLineAsync(sslStream, handshakeToken);
+            if (!TryParseIdentityPacket(secureIdentityLine, out var secureIdentity) ||
+                secureIdentity is null ||
+                !string.Equals(plainIdentity.DeviceId, secureIdentity.DeviceId, StringComparison.Ordinal) ||
+                plainIdentity.ProtocolVersion != secureIdentity.ProtocolVersion ||
+                !IsTargetedAtThisDevice(secureIdentity))
+            {
+                throw new AuthenticationException("The secure Android identity does not match its UDP discovery identity.");
+            }
+
+            ValidatePeerCertificate(parsedCertificate, secureIdentity.DeviceId);
+            var secureIdentityPacket = CreateIdentityPacket(includeTcpPort: false);
+            await WriteLineAsync(sslStream, secureIdentityPacket, handshakeToken);
+            DiscoveryDiagnosticLog.Record(
+                $"[{connectionTag}] Received and validated secure identity from '{secureIdentity.DeviceName}' ({secureIdentity.DeviceId}); sent Mini Bridge secure identity ({secureIdentityPacket.Length} bytes).");
+
+            handshakeTimeout.CancelAfter(Timeout.InfiniteTimeSpan);
+            var peer = new DiscoveredDevice(
+                secureIdentity.DeviceId,
+                secureIdentity.DeviceName,
+                secureIdentity.DeviceType,
+                address.ToString(),
+                secureIdentity.ProtocolVersion,
+                Convert.ToHexString(SHA256.HashData(certificateDer)),
+                certificateDer,
+                _trustedDevices.MatchesCertificate(secureIdentity.DeviceId, certificateDer));
+
+            session = new PeerSession(
+                peer,
+                client,
+                sslStream,
+                peer.IsPaired ? PairingState.Paired : PairingState.NotPaired);
+            client = null;
+            sslStream = null;
+
+            DiscoveryDiagnosticLog.Record($"[{connectionTag}] Registering outbound peer '{peer.Name}' ({peer.DeviceId}), paired={peer.IsPaired}.");
+            RegisterPeer(session);
+            await ReadPeerPacketsAsync(session, cancellationToken);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            DiscoveryDiagnosticLog.Record($"[{connectionTag}] Outbound TCP/TLS discovery timed out for {address}:{port}.");
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception exception)
+        {
+            DiscoveryDiagnosticLog.Record($"[{connectionTag}] Outbound TCP/TLS discovery failed for {address}:{port}: {exception}");
+            Debug.WriteLine($"KDE Connect outbound discovery ended: {exception}");
+        }
+        finally
+        {
+            if (session is not null)
+            {
+                DiscoveryDiagnosticLog.Record($"[{connectionTag}] Outbound peer disconnected: '{session.Device.Name}' ({session.Device.DeviceId}) at {session.Device.Address}.");
+                RemovePeer(session);
+                session.Dispose();
+            }
+            else
+            {
+                sslStream?.Dispose();
+                client?.Dispose();
+            }
         }
     }
 
@@ -872,28 +1223,31 @@ internal sealed class DeviceDiscoveryService : IDisposable
         return addresses;
     }
 
-    private byte[] CreateIdentityPacket(bool includeTcpPort)
+    private byte[] CreateIdentityPacket(
+        bool includeTcpPort,
+        string? targetDeviceId = null,
+        int? targetProtocolVersion = null)
     {
-        object body = includeTcpPort
-            ? new
-            {
-                deviceId = _identity.DeviceId,
-                deviceName = _deviceName,
-                protocolVersion = ProtocolVersion,
-                deviceType = "desktop",
-                incomingCapabilities = Array.Empty<string>(),
-                outgoingCapabilities = Array.Empty<string>(),
-                tcpPort = _tcpPort
-            }
-            : new
-            {
-                deviceId = _identity.DeviceId,
-                deviceName = _deviceName,
-                protocolVersion = ProtocolVersion,
-                deviceType = "desktop",
-                incomingCapabilities = Array.Empty<string>(),
-                outgoingCapabilities = Array.Empty<string>()
-            };
+        var body = new Dictionary<string, object?>
+        {
+            ["deviceId"] = _identity.DeviceId,
+            ["deviceName"] = _deviceName,
+            ["protocolVersion"] = ProtocolVersion,
+            ["deviceType"] = "desktop",
+            ["incomingCapabilities"] = Array.Empty<string>(),
+            ["outgoingCapabilities"] = Array.Empty<string>()
+        };
+
+        if (includeTcpPort)
+        {
+            body["tcpPort"] = _tcpPort;
+        }
+
+        if (targetDeviceId is not null)
+        {
+            body["targetDeviceId"] = targetDeviceId;
+            body["targetProtocolVersion"] = targetProtocolVersion ?? ProtocolVersion;
+        }
 
         var packet = JsonSerializer.SerializeToUtf8Bytes(new
         {
@@ -949,7 +1303,8 @@ internal sealed class DeviceDiscoveryService : IDisposable
                 deviceType,
                 protocolVersion,
                 GetOptionalString(body, "targetDeviceId"),
-                GetOptionalInt32(body, "targetProtocolVersion"));
+                GetOptionalInt32(body, "targetProtocolVersion"),
+                GetOptionalInt32(body, "tcpPort"));
 
             return true;
         }
@@ -1084,6 +1439,7 @@ internal sealed class DeviceDiscoveryService : IDisposable
         _disposed = true;
         _shutdown.Cancel();
         _listener?.Stop();
+        _udpListener?.Dispose();
 
         PeerSession[] sessions;
         lock (_peersLock)
@@ -1107,7 +1463,8 @@ internal sealed class DeviceDiscoveryService : IDisposable
         string DeviceType,
         int ProtocolVersion,
         string? TargetDeviceId,
-        int? TargetProtocolVersion);
+        int? TargetProtocolVersion,
+        int? TcpPort);
 
     private enum PairingState
     {

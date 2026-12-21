@@ -666,6 +666,12 @@
                                 <TextBlock Text="Лёгкий Windows-клиент синхронизации буфера обмена на основе KDE Connect."
                                            FontSize="10" Foreground="{DynamicResource MutedTextBrush}"
                                            TextWrapping="Wrap" Margin="0,4,0,8"/>
+                                <Button Content="Сохранить журнал диагностики" Style="{StaticResource PillButton}"
+                                        HorizontalAlignment="Stretch" Margin="0,0,0,8"
+                                        Click="SaveDiscoveryLogButton_Click"/>
+                                <TextBlock Text="Журнал содержит только события сетевого обнаружения и ошибки. Максимальный размер ограничен."
+                                           FontSize="10" Foreground="{DynamicResource MutedTextBrush}"
+                                           TextWrapping="Wrap" Margin="0,0,0,8"/>
                                 <Button Content="Открыть проект на GitHub" Style="{StaticResource PillButton}"
                                         HorizontalAlignment="Left" Click="OpenGitHubButton_Click"/>
                             </StackPanel>

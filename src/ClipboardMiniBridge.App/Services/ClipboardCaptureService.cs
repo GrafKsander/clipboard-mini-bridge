@@ -185,7 +185,8 @@ internal sealed class ClipboardCaptureService : IDisposable
             // A genuinely observed unsupported clipboard format ends the consecutive-content run.
             // An empty clipboard or a temporarily unavailable read does not.
             if (!string.Equals(formatSummary, "none", StringComparison.Ordinal) &&
-                !formatSummary.StartsWith("unavailable:", StringComparison.Ordinal))
+                !formatSummary.StartsWith("unavailable:", StringComparison.Ordinal) &&
+                !ContainsPotentialImageFormat(formatSummary))
             {
                 _lastObservedFingerprint = null;
                 _lastProgrammaticFingerprint = null;
@@ -391,6 +392,23 @@ internal sealed class ClipboardCaptureService : IDisposable
         }
 
         return null;
+    }
+
+    private static bool ContainsPotentialImageFormat(string formatSummary)
+    {
+        string[] imageFormats =
+        {
+            "Bitmap",
+            "DeviceIndependentBitmap",
+            "PNG",
+            "JFIF",
+            "JPEG",
+            "TIFF"
+        };
+
+        return formatSummary
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Any(format => imageFormats.Contains(format, StringComparer.OrdinalIgnoreCase));
     }
 
     private static string GetClipboardFormatSummary()

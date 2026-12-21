@@ -295,7 +295,7 @@ internal sealed class ClipboardCaptureService : IDisposable
         bitmap.Freeze();
 
         var writeToken = Guid.NewGuid().ToString("N");
-        var dataObject = new DataObject();
+        var dataObject = new System.Windows.DataObject();
         dataObject.SetImage(bitmap);
         dataObject.SetData(OwnWriteClipboardFormat, writeToken, autoConvert: false);
         Clipboard.SetDataObject(dataObject, copy: true);

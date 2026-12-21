@@ -309,7 +309,7 @@ public partial class MainWindow : Window
             exception is IOException or UnauthorizedAccessException or InvalidOperationException or System.Runtime.InteropServices.ExternalException)
         {
             MessageBox.Show(
-                $"Не удалось скопировать запись в буфер обмена.\\n\\n{exception.Message}",
+                $"Не удалось скопировать запись в буфер обмена.\n\n{exception.Message}",
                 "Clipboard Mini Bridge",
                 MessageBoxButton.OK,
                 MessageBoxImage.Warning);
@@ -744,7 +744,7 @@ public partial class MainWindow : Window
         catch (Exception exception)
         {
             MessageBox.Show(
-                $"Не удалось сохранить журнал диагностики.\\n\\n{exception.Message}",
+                $"Не удалось сохранить журнал диагностики.\n\n{exception.Message}",
                 "Clipboard Mini Bridge",
                 MessageBoxButton.OK,
                 MessageBoxImage.Warning);

@@ -27,6 +27,9 @@ internal sealed class DeviceDiscoveryService : IDisposable
     private const int MaxTcpPort = 1764;
     private const int MaxIdentityLineBytes = 512 * 1024;
     private static readonly TimeSpan BroadcastInterval = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan ReconnectCheckInterval = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan InitialReconnectDelay = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan MaximumReconnectDelay = TimeSpan.FromMinutes(1);
     private static readonly Regex DeviceIdPattern =
         new("^[A-Za-z0-9_-]{32,38}$", RegexOptions.Compiled);
 
@@ -41,12 +44,15 @@ internal sealed class DeviceDiscoveryService : IDisposable
     private readonly object _outboundLock = new();
     private readonly HashSet<string> _pendingOutboundConnections = new(StringComparer.Ordinal);
     private readonly Dictionary<string, DateTimeOffset> _lastOutboundAttempt = new(StringComparer.Ordinal);
+    private readonly object _knownPeersLock = new();
+    private readonly Dictionary<string, KnownPeer> _knownPeers = new(StringComparer.Ordinal);
 
     private TcpListener? _listener;
     private UdpClient? _udpListener;
     private Task? _acceptTask;
     private Task? _udpReceiveTask;
     private Task? _broadcastTask;
+    private Task? _reconnectTask;
     private int _tcpPort;
     private bool _started;
     private bool _disposed;
@@ -348,6 +354,7 @@ internal sealed class DeviceDiscoveryService : IDisposable
                 _udpReceiveTask = UdpReceiveLoopAsync(_udpListener, _shutdown.Token);
             }
             _broadcastTask = BroadcastLoopAsync(_shutdown.Token);
+            _reconnectTask = ReconnectLoopAsync(_shutdown.Token);
         }
         catch (Exception exception)
         {
@@ -443,6 +450,57 @@ internal sealed class DeviceDiscoveryService : IDisposable
         DiscoveryDiagnosticLog.Record(
             $"UDP identity received from '{identity.DeviceName}' ({identity.DeviceId}) at {remoteEndpoint.Address}, TCP port {identity.TcpPort}, protocol {identity.ProtocolVersion}.");
 
+        RememberKnownPeer(identity, remoteEndpoint.Address);
+        TryStartOutboundConnection(identity, remoteEndpoint.Address, identity.TcpPort.Value, "UDP discovery");
+    }
+
+    private void RememberKnownPeer(IdentityPacket identity, IPAddress address)
+    {
+        var now = DateTimeOffset.UtcNow;
+        var peerIsBusy = IsPeerConnectedOrConnecting(identity.DeviceId);
+
+        lock (_knownPeersLock)
+        {
+            if (_knownPeers.TryGetValue(identity.DeviceId, out var existing))
+            {
+                _knownPeers[identity.DeviceId] = existing with
+                {
+                    Identity = identity,
+                    Address = address,
+                    NextReconnectAt = peerIsBusy ? existing.NextReconnectAt : now,
+                    ReconnectDelay = peerIsBusy ? existing.ReconnectDelay : InitialReconnectDelay
+                };
+            }
+            else
+            {
+                _knownPeers[identity.DeviceId] = new KnownPeer(
+                    identity,
+                    address,
+                    peerIsBusy ? DateTimeOffset.MaxValue : now,
+                    InitialReconnectDelay);
+            }
+        }
+    }
+
+    private bool IsPeerConnectedOrConnecting(string deviceId)
+    {
+        lock (_peersLock)
+        {
+            if (_peers.ContainsKey(deviceId)) return true;
+        }
+
+        lock (_outboundLock)
+        {
+            return _pendingOutboundConnections.Contains(deviceId);
+        }
+    }
+
+    private void TryStartOutboundConnection(
+        IdentityPacket identity,
+        IPAddress address,
+        int port,
+        string reason)
+    {
         if (!TryBeginOutboundConnection(identity.DeviceId))
         {
             return;
@@ -455,11 +513,107 @@ internal sealed class DeviceDiscoveryService : IDisposable
             return;
         }
 
+        AdvanceReconnectSchedule(identity.DeviceId);
+        DiscoveryDiagnosticLog.Record($"Starting outbound connection to '{identity.DeviceName}' ({identity.DeviceId}) via {reason}.");
         _ = ConnectToDiscoveredDeviceAndReleaseSlotAsync(
             identity,
-            remoteEndpoint.Address,
-            identity.TcpPort.Value,
+            address,
+            port,
             cancellationToken: _shutdown.Token);
+    }
+
+    private void AdvanceReconnectSchedule(string deviceId)
+    {
+        lock (_knownPeersLock)
+        {
+            if (!_knownPeers.TryGetValue(deviceId, out var peer)) return;
+
+            var delay = peer.ReconnectDelay;
+            var nextDelay = delay >= MaximumReconnectDelay
+                ? MaximumReconnectDelay
+                : TimeSpan.FromTicks(Math.Min(delay.Ticks * 2, MaximumReconnectDelay.Ticks));
+
+            _knownPeers[deviceId] = peer with
+            {
+                NextReconnectAt = DateTimeOffset.UtcNow + delay,
+                ReconnectDelay = nextDelay
+            };
+        }
+    }
+
+    private void ScheduleReconnect(string deviceId)
+    {
+        if (_shutdown.IsCancellationRequested || IsPeerConnectedOrConnecting(deviceId))
+        {
+            return;
+        }
+
+        lock (_knownPeersLock)
+        {
+            if (!_knownPeers.TryGetValue(deviceId, out var peer)) return;
+
+            _knownPeers[deviceId] = peer with
+            {
+                NextReconnectAt = DateTimeOffset.UtcNow + peer.ReconnectDelay
+            };
+        }
+    }
+
+    private async Task ReconnectLoopAsync(CancellationToken cancellationToken)
+    {
+        while (!cancellationToken.IsCancellationRequested)
+        {
+            KnownPeer[] duePeers;
+            var now = DateTimeOffset.UtcNow;
+
+            lock (_knownPeersLock)
+            {
+                duePeers = _knownPeers.Values
+                    .Where(peer => peer.NextReconnectAt <= now)
+                    .ToArray();
+            }
+
+            foreach (var peer in duePeers)
+            {
+                if (cancellationToken.IsCancellationRequested) break;
+
+                if (IsPeerConnectedOrConnecting(peer.Identity.DeviceId))
+                {
+                    lock (_knownPeersLock)
+                    {
+                        if (_knownPeers.TryGetValue(peer.Identity.DeviceId, out var current))
+                        {
+                            _knownPeers[peer.Identity.DeviceId] = current with
+                            {
+                                NextReconnectAt = DateTimeOffset.MaxValue
+                            };
+                        }
+                    }
+                    continue;
+                }
+
+                if (peer.Identity.TcpPort is not int port ||
+                    port is < MinTcpPort or > MaxTcpPort)
+                {
+                    continue;
+                }
+
+                TryStartOutboundConnection(
+                    peer.Identity,
+                    peer.Address,
+                    port,
+                    "automatic reconnect");
+            }
+
+            try
+            {
+                await Task.Delay(ReconnectCheckInterval, cancellationToken);
+            }
+            catch (OperationCanceledException)
+            {
+                break;
+            }
+        }
     }
 
     private bool TryBeginOutboundConnection(string deviceId)
@@ -1100,6 +1254,18 @@ internal sealed class DeviceDiscoveryService : IDisposable
             previous.Dispose();
         }
 
+        lock (_knownPeersLock)
+        {
+            if (_knownPeers.TryGetValue(session.Device.DeviceId, out var knownPeer))
+            {
+                _knownPeers[session.Device.DeviceId] = knownPeer with
+                {
+                    NextReconnectAt = DateTimeOffset.MaxValue,
+                    ReconnectDelay = InitialReconnectDelay
+                };
+            }
+        }
+
         DeviceDiscovered?.Invoke(session.Device);
         SetStatus($"Подключено устройств: {count}");
     }
@@ -1123,6 +1289,7 @@ internal sealed class DeviceDiscoveryService : IDisposable
 
         if (removed)
         {
+            ScheduleReconnect(session.Device.DeviceId);
             DeviceUnavailable?.Invoke(session.Device.DeviceId);
             SetStatus($"Поиск активен · обнаружено устройств: {count}");
         }
@@ -1456,6 +1623,12 @@ internal sealed class DeviceDiscoveryService : IDisposable
 
         _shutdown.Dispose();
     }
+
+    private sealed record KnownPeer(
+        IdentityPacket Identity,
+        IPAddress Address,
+        DateTimeOffset NextReconnectAt,
+        TimeSpan ReconnectDelay);
 
     private sealed record IdentityPacket(
         string DeviceId,

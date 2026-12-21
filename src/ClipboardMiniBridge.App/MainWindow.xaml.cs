@@ -27,6 +27,9 @@ public partial class MainWindow : Window
     private readonly ObservableCollection<ClipboardHistoryItemViewModel> _historyItems = new();
     private readonly ObservableCollection<DiscoveredDevice> _availableDevices = new();
     private readonly ObservableCollection<DiscoveredDevice> _connectedDevices = new();
+    private readonly ObservableCollection<TrustedDeviceRecord> _savedDevices = new();
+    private string? _selectedDeviceId;
+    private bool _isLoadingDeviceSettings;
     private DeviceDiscoveryService? _deviceDiscovery;
     private AppSettings _settings = new();
     private ClipboardHistoryStore? _historyStore;
@@ -42,6 +45,7 @@ public partial class MainWindow : Window
         HistoryItemsControl.ItemsSource = _historyItems;
         AvailableDevicesItemsControl.ItemsSource = _availableDevices;
         ConnectedDevicesItemsControl.ItemsSource = _connectedDevices;
+        SavedDevicesItemsControl.ItemsSource = _savedDevices;
         LoadWindowSettings();
         InitializeSettingsControls();
 
@@ -102,6 +106,7 @@ public partial class MainWindow : Window
                 _deviceDiscovery.PairingRequestReceived += OnPairingRequestReceived;
                 _deviceDiscovery.PairingStateChanged += OnPairingStateChanged;
                 _deviceDiscovery.Start();
+                RefreshSavedDevices();
             }
             catch (Exception exception)
             {
@@ -145,7 +150,7 @@ public partial class MainWindow : Window
         {
             try
             {
-                _historyStore?.AddText(captured.Text, "Этот компьютер");
+                _historyStore?.AddText(captured.Text, "Этот компьютер", isSensitive: captured.IsSensitive);
             }
             catch (Exception exception) when (
                 exception is IOException or InvalidDataException or UnauthorizedAccessException)
@@ -182,7 +187,15 @@ public partial class MainWindow : Window
 
     private void SendTextToEnabledPeers(CapturedClipboardContent captured)
     {
-        if (captured.Text is null || _deviceDiscovery is null)
+        if (captured.Text is not null)
+        {
+            SendTextToEnabledPeers(captured.Text, captured.IsSensitive);
+        }
+    }
+
+    private void SendTextToEnabledPeers(string text, bool isSensitive)
+    {
+        if (_deviceDiscovery is null)
         {
             return;
         }
@@ -192,12 +205,12 @@ public partial class MainWindow : Window
             var settings = _settings.GetSettingsForDevice(device.DeviceId);
             if (!settings.TextPluginEnabled ||
                 !settings.TextAutoShareEnabled ||
-                (captured.IsSensitive && !settings.SendPasswords))
+                (isSensitive && !settings.SendPasswords))
             {
                 continue;
             }
 
-            _ = _deviceDiscovery.SendClipboardTextAsync(device.DeviceId, captured.Text);
+            _ = _deviceDiscovery.SendClipboardTextAsync(device.DeviceId, text);
         }
     }
 
@@ -409,6 +422,13 @@ public partial class MainWindow : Window
         if (sender is not Border card || !TryCopyHistoryItem(card))
         {
             return;
+        }
+
+        if (card.DataContext is ClipboardHistoryItemViewModel item &&
+            item.Entry.ContentType == ClipboardContentType.Text &&
+            item.Entry.TextContent is not null)
+        {
+            SendTextToEnabledPeers(item.Entry.TextContent, item.Entry.IsSensitive);
         }
 
         var pulse = new DoubleAnimation
@@ -1160,6 +1180,7 @@ public partial class MainWindow : Window
             RemoveDeviceFromCollection(_availableDevices, device.DeviceId);
             RemoveDeviceFromCollection(_connectedDevices, device.DeviceId);
             (device.IsPaired ? _connectedDevices : _availableDevices).Add(device);
+            RefreshSavedDevices();
             UpdateDevicesUi();
             if (device.IsPaired)
             {
@@ -1174,6 +1195,7 @@ public partial class MainWindow : Window
         {
             RemoveDeviceFromCollection(_availableDevices, deviceId);
             RemoveDeviceFromCollection(_connectedDevices, deviceId);
+            RefreshSavedDevices();
             UpdateDevicesUi();
         });
     }
@@ -1215,12 +1237,33 @@ public partial class MainWindow : Window
             RemoveDeviceFromCollection(_connectedDevices, device.DeviceId);
             var updated = device with { IsPaired = isPaired };
             (isPaired ? _connectedDevices : _availableDevices).Add(updated);
+            RefreshSavedDevices();
             UpdateDevicesUi();
             if (isPaired)
             {
                 _ = SendConnectClipboardToDeviceAsync(device.DeviceId);
             }
         });
+    }
+
+    private void RefreshSavedDevices()
+    {
+        _savedDevices.Clear();
+        if (_deviceDiscovery is null)
+        {
+            return;
+        }
+
+        var connectedIds = _connectedDevices
+            .Select(device => device.DeviceId)
+            .ToHashSet(StringComparer.Ordinal);
+
+        foreach (var record in _deviceDiscovery.GetTrustedDevices()
+                     .Where(record => !connectedIds.Contains(record.DeviceId))
+                     .OrderBy(record => record.Name, StringComparer.CurrentCultureIgnoreCase))
+        {
+            _savedDevices.Add(record);
+        }
     }
 
     private static void RemoveDeviceFromCollection(
@@ -1234,6 +1277,7 @@ public partial class MainWindow : Window
 
     private void PairDeviceButton_Click(object sender, RoutedEventArgs e)
     {
+        e.Handled = true;
         if (sender is not System.Windows.Controls.Button { Tag: string deviceId }) return;
 
         var code = _deviceDiscovery?.RequestPairing(deviceId);
@@ -1260,6 +1304,7 @@ public partial class MainWindow : Window
 
     private async void ManualSendTextButton_Click(object sender, RoutedEventArgs e)
     {
+        e.Handled = true;
         if (sender is not System.Windows.Controls.Button { Tag: string deviceId } ||
             _deviceDiscovery is null ||
             _clipboardCapture is null)
@@ -1314,39 +1359,131 @@ public partial class MainWindow : Window
         }
     }
 
-    private void DeviceTextSettingsButton_Click(object sender, RoutedEventArgs e)
+    private void ConnectedDeviceCard_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
     {
+        e.Handled = true;
+        if (sender is not Border card || card.DataContext is not DiscoveredDevice device)
+        {
+            return;
+        }
+
+        _selectedDeviceId = device.DeviceId;
+        var settings = GetEditableDeviceSettings(device.DeviceId);
+        _isLoadingDeviceSettings = true;
+        DeviceDetailsTitle.Text = device.Name;
+        DeviceDetailsSubtitle.Text = device.Details;
+        TextPluginEnabledCheckBox.IsChecked = settings.TextPluginEnabled;
+        TextAutoShareCheckBox.IsChecked = settings.TextAutoShareEnabled;
+        SendPasswordsCheckBox.IsChecked = settings.SendPasswords;
+        ImagePluginEnabledCheckBox.IsChecked = settings.ImagePluginEnabled;
+        ImageAutoShareCheckBox.IsChecked = settings.ImageAutoShareEnabled;
+        ImageSizeTextBox.Text = settings.MaxImageSizeMB.ToString();
+        _isLoadingDeviceSettings = false;
+
+        DeviceListView.Visibility = Visibility.Collapsed;
+        DeviceDetailsView.Visibility = Visibility.Visible;
+    }
+
+    private void DeviceDetailsBackButton_Click(object sender, RoutedEventArgs e)
+    {
+        DeviceDetailsView.Visibility = Visibility.Collapsed;
+        DeviceListView.Visibility = Visibility.Visible;
+        _selectedDeviceId = null;
+    }
+
+    private void DevicePluginSetting_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_isLoadingDeviceSettings ||
+            _selectedDeviceId is null ||
+            sender is not System.Windows.Controls.CheckBox checkBox ||
+            checkBox.Tag is not string settingName)
+        {
+            return;
+        }
+
+        var settings = GetEditableDeviceSettings(_selectedDeviceId);
+        var enabled = checkBox.IsChecked == true;
+        var wasTextEnabled = settings.TextPluginEnabled;
+
+        switch (settingName)
+        {
+            case "TextPluginEnabled":
+                settings.TextPluginEnabled = enabled;
+                break;
+            case "TextAutoShareEnabled":
+                settings.TextAutoShareEnabled = enabled;
+                break;
+            case "SendPasswords":
+                settings.SendPasswords = enabled;
+                break;
+            case "ImageAutoShareEnabled":
+                settings.ImageAutoShareEnabled = enabled;
+                break;
+            default:
+                return;
+        }
+
+        _settings.DeviceSettings[_selectedDeviceId] = settings;
+        SaveApplicationSettings();
+
+        if (!wasTextEnabled && settings.TextPluginEnabled)
+        {
+            _ = SendConnectClipboardToDeviceAsync(_selectedDeviceId);
+        }
+    }
+
+    private void ImageSizeTextBox_LostFocus(object sender, RoutedEventArgs e)
+    {
+        if (_isLoadingDeviceSettings || _selectedDeviceId is null)
+        {
+            return;
+        }
+
+        var settings = GetEditableDeviceSettings(_selectedDeviceId);
+        if (!int.TryParse(ImageSizeTextBox.Text, out var size))
+        {
+            size = settings.MaxImageSizeMB;
+        }
+
+        settings.MaxImageSizeMB = Math.Clamp(size, 1, 128);
+        ImageSizeTextBox.Text = settings.MaxImageSizeMB.ToString();
+        _settings.DeviceSettings[_selectedDeviceId] = settings;
+        SaveApplicationSettings();
+    }
+
+    private void RevokeSavedDeviceButton_Click(object sender, RoutedEventArgs e)
+    {
+        e.Handled = true;
         if (sender is not System.Windows.Controls.Button { Tag: string deviceId })
         {
             return;
         }
 
-        var device = _connectedDevices.FirstOrDefault(item => item.DeviceId == deviceId);
-        if (device is null)
+        var record = _savedDevices.FirstOrDefault(item => item.DeviceId == deviceId);
+        if (record is null)
         {
             return;
         }
 
-        var current = GetEditableDeviceSettings(deviceId);
-        var dialog = new DeviceTextSettingsDialog(this, device.Name, current);
+        var answer = MessageBox.Show(
+            this,
+            $"Отозвать доверие устройства «{record.Name}»? Для повторного обмена данными потребуется сопрячь его заново. Его настройки буфера обмена будут сохранены.",
+            "Отзыв доверия",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Warning,
+            MessageBoxResult.No);
 
-        if (dialog.ShowDialog() != true)
+        if (answer == MessageBoxResult.Yes)
         {
-            return;
-        }
-
-        var wasEnabled = current.TextPluginEnabled;
-        _settings.DeviceSettings[deviceId] = dialog.Result;
-        SaveApplicationSettings();
-
-        if (!wasEnabled && dialog.Result.TextPluginEnabled)
-        {
-            _ = SendConnectClipboardToDeviceAsync(deviceId);
+            _deviceDiscovery?.RevokeTrustedDevice(deviceId);
+            RefreshSavedDevices();
+            UpdateDevicesUi();
         }
     }
 
     private void UnpairDeviceButton_Click(object sender, RoutedEventArgs e)
     {
+        e.Handled = true;
         if (sender is not System.Windows.Controls.Button { Tag: string deviceId }) return;
 
         var answer = MessageBox.Show(
@@ -1379,6 +1516,14 @@ public partial class MainWindow : Window
             ? Visibility.Visible
             : Visibility.Collapsed;
         ConnectedDevicesItemsControl.Visibility = _connectedDevices.Count == 0
+            ? Visibility.Collapsed
+            : Visibility.Visible;
+
+        SavedDevicesCountText.Text = _savedDevices.Count.ToString();
+        SavedDevicesEmptyState.Visibility = _savedDevices.Count == 0
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+        SavedDevicesItemsControl.Visibility = _savedDevices.Count == 0
             ? Visibility.Collapsed
             : Visibility.Visible;
     }

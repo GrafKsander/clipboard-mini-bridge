@@ -99,8 +99,10 @@ public partial class MainWindow : Window
             try
             {
                 _deviceDiscovery = new DeviceDiscoveryService(app.DeviceIdentity);
-                _deviceDiscovery.IsImagePluginEnabledForDevice =
-                    deviceId => _settings.GetSettingsForDevice(deviceId).ImagePluginEnabled;
+                _deviceDiscovery.IsImagePluginEnabledForDevice = deviceId =>
+                    Dispatcher.CheckAccess()
+                        ? _settings.GetSettingsForDevice(deviceId).ImagePluginEnabled
+                        : Dispatcher.Invoke(() => _settings.GetSettingsForDevice(deviceId).ImagePluginEnabled);
                 _deviceDiscovery.DeviceDiscovered += OnDeviceDiscovered;
                 _deviceDiscovery.DeviceUnavailable += OnDeviceUnavailable;
                 _deviceDiscovery.ClipboardTextPacketReceived += OnClipboardTextPacketReceived;
@@ -170,13 +172,14 @@ public partial class MainWindow : Window
             {
                 using var stream = new MemoryStream(imageBytes, writable: false);
                 _historyStore?.AddImage(stream, "image/png", "Этот компьютер");
-                SendImageToEnabledPeers(imageBytes, automatic: true);
             }
             catch (Exception exception) when (
                 exception is IOException or InvalidDataException or UnauthorizedAccessException)
             {
                 DiscoveryDiagnosticLog.Record($"Could not save local image history: {exception.Message}");
             }
+
+            SendImageToEnabledPeers(imageBytes, automatic: true);
         }
 
         try

@@ -746,51 +746,49 @@
                         <TextBlock x:Name="DeviceDetailsSubtitle" Text="Настройки синхронизации"
                                    FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}"
                                    TextWrapping="Wrap" Margin="2,0,0,14"/>
-                        <Expander x:Name="TextPluginExpander" IsExpanded="True"
-                                  Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}"
-                                  BorderThickness="1" Padding="12" HorizontalContentAlignment="Stretch" Margin="0,0,0,10">
-                            <Expander.Header>
-                                <Grid>
-                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                        <Grid Margin="0,0,0,10">
+                            <Expander x:Name="TextPluginExpander" IsExpanded="True"
+                                      Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                                      BorderThickness="1" Padding="12" HorizontalContentAlignment="Stretch">
+                                <Expander.Header>
                                     <TextBlock Text="Буфер обмена — текст" FontSize="13" FontWeight="SemiBold"
-                                               Foreground="{DynamicResource BodyTextBrush}" VerticalAlignment="Center"/>
-                                    <CheckBox x:Name="TextPluginEnabledCheckBox" Grid.Column="1"
-                                              Style="{StaticResource PluginSwitchCheckBox}" Tag="TextPluginEnabled"
-                                              Checked="DevicePluginSetting_Changed" Unchecked="DevicePluginSetting_Changed"
-                                              ToolTip="Включить текстовую синхронизацию"/>
-                                </Grid>
-                            </Expander.Header>
+                                               Foreground="{DynamicResource BodyTextBrush}" VerticalAlignment="Center"
+                                               Margin="0,0,54,0"/>
+                                </Expander.Header>
                             <StackPanel Margin="0,10,0,2">
                                 <CheckBox x:Name="TextAutoShareCheckBox" Style="{StaticResource MaterialOptionCheckBox}"
                                           Tag="TextAutoShareEnabled" Checked="DevicePluginSetting_Changed"
                                           Unchecked="DevicePluginSetting_Changed" Margin="0,0,0,12"
                                           HorizontalAlignment="Stretch">
                                     <local:MarqueeTextBlock Text="Автоматически отправлять изменения с этого компьютера"
-                                                            Foreground="{DynamicResource BodyTextBrush}" FontSize="12"/>
+                                                            Foreground="{DynamicResource BodyTextBrush}" FontSize="12"
+                                                            HorizontalAlignment="Stretch" MaxWidth="280"/>
                                 </CheckBox>
                                 <CheckBox x:Name="SendPasswordsCheckBox" Style="{StaticResource MaterialOptionCheckBox}"
                                           Tag="SendPasswords" Checked="DevicePluginSetting_Changed"
                                           Unchecked="DevicePluginSetting_Changed" Margin="0,0,0,4"
                                           HorizontalAlignment="Stretch">
                                     <local:MarqueeTextBlock Text="Разрешить отправку содержимого с пометкой менеджера паролей"
-                                                            Foreground="{DynamicResource BodyTextBrush}" FontSize="12"/>
+                                                            Foreground="{DynamicResource BodyTextBrush}" FontSize="12"
+                                                            HorizontalAlignment="Stretch" MaxWidth="280"/>
                                 </CheckBox>
                             </StackPanel>
-                        </Expander>
-                        <Expander x:Name="ImagePluginExpander" IsExpanded="False"
-                                  Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}"
-                                  BorderThickness="1" Padding="12" HorizontalContentAlignment="Stretch" Margin="0,0,0,10">
-                            <Expander.Header>
-                                <Grid>
-                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                            </Expander>
+                            <CheckBox x:Name="TextPluginEnabledCheckBox"
+                                      Style="{StaticResource PluginSwitchCheckBox}" Tag="TextPluginEnabled"
+                                      HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,10,12,0"
+                                      Checked="DevicePluginSetting_Changed" Unchecked="DevicePluginSetting_Changed"
+                                      ToolTip="Включить текстовую синхронизацию"/>
+                        </Grid>
+                        <Grid Margin="0,0,0,10">
+                            <Expander x:Name="ImagePluginExpander" IsExpanded="False"
+                                      Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                                      BorderThickness="1" Padding="12" HorizontalContentAlignment="Stretch">
+                                <Expander.Header>
                                     <TextBlock Text="Буфер обмена — изображения" FontSize="13" FontWeight="SemiBold"
-                                               Foreground="{DynamicResource BodyTextBrush}" VerticalAlignment="Center"/>
-                                    <CheckBox x:Name="ImagePluginEnabledCheckBox" Grid.Column="1"
-                                              Style="{StaticResource PluginSwitchCheckBox}"
-                                              Tag="ImagePluginEnabled"
-                                              Checked="DevicePluginSetting_Changed" Unchecked="DevicePluginSetting_Changed"/>
-                                </Grid>
-                            </Expander.Header>
+                                               Foreground="{DynamicResource BodyTextBrush}" VerticalAlignment="Center"
+                                               Margin="0,0,54,0"/>
+                                </Expander.Header>
                             <StackPanel Margin="0,10,0,2">
                                 <TextBlock Text="Отдельный плагин изображений. Автоматическая отправка выполняется только для подключённых и сопряжённых устройств, где этот плагин включён."
                                            FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}"
@@ -800,7 +798,8 @@
                                           Checked="DevicePluginSetting_Changed" Unchecked="DevicePluginSetting_Changed"
                                           Margin="0,0,0,12" HorizontalAlignment="Stretch">
                                     <local:MarqueeTextBlock Text="Автоматически отправлять изменения с этого компьютера"
-                                                            Foreground="{DynamicResource BodyTextBrush}" FontSize="12"/>
+                                                            Foreground="{DynamicResource BodyTextBrush}" FontSize="12"
+                                                            HorizontalAlignment="Stretch" MaxWidth="280"/>
                                 </CheckBox>
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                     <TextBlock Text="Максимальный размер исходящего изображения" FontSize="11"
@@ -815,7 +814,13 @@
                                                Foreground="{DynamicResource SecondaryTextBrush}" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </StackPanel>
-                        </Expander>
+                            </Expander>
+                            <CheckBox x:Name="ImagePluginEnabledCheckBox"
+                                      Style="{StaticResource PluginSwitchCheckBox}"
+                                      Tag="ImagePluginEnabled"
+                                      HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,10,12,0"
+                                      Checked="DevicePluginSetting_Changed" Unchecked="DevicePluginSetting_Changed"/>
+                        </Grid>
                     </StackPanel>
                 </ScrollViewer>
             </Grid>

@@ -184,8 +184,7 @@ internal sealed class DeviceDiscoveryService : IDisposable
                 $"Sent {(isConnectPacket ? ClipboardTextProtocol.ClipboardConnectPacketType : ClipboardTextProtocol.ClipboardPacketType)} to '{session.Device.Name}' ({deviceId}); chars={content.Length}.");
             return true;
         }
-        catch (Exception exception) when (
-            exception is IOException or OperationCanceledException or InvalidOperationException)
+        catch (Exception exception)
         {
             DiscoveryDiagnosticLog.Record($"Text clipboard send to '{session.Device.Name}' failed: {exception.Message}");
             return false;

@@ -192,21 +192,29 @@ internal sealed class DeviceDiscoveryService : IDisposable
 
     private async Task CompletePairingAsync(PeerSession session, PairingState expectedState)
     {
+        Exception? persistenceError = null;
         lock (session.SyncRoot)
         {
             if (session.PairingState != expectedState) return;
             CancelPairingTimeout(session);
             session.PairingState = PairingState.Paired;
+
+            try
+            {
+                // Serialize persistence with incoming unpair packets so a late save
+                // cannot re-add a certificate after the peer has removed trust.
+                _trustedDevices.Save(session.Device);
+            }
+            catch (Exception exception)
+            {
+                persistenceError = exception;
+                session.PairingState = PairingState.NotPaired;
+            }
         }
 
-        try
+        if (persistenceError is not null)
         {
-            _trustedDevices.Save(session.Device);
-        }
-        catch (Exception exception)
-        {
-            DiscoveryDiagnosticLog.Record($"Could not persist trusted certificate for '{session.Device.Name}': {exception}");
-            lock (session.SyncRoot) session.PairingState = PairingState.NotPaired;
+            DiscoveryDiagnosticLog.Record($"Could not persist trusted certificate for '{session.Device.Name}': {persistenceError}");
             session.Device = session.Device with { IsPaired = false };
             await SendUnpairPacketAsync(session);
             PairingStateChanged?.Invoke(session.Device, false);

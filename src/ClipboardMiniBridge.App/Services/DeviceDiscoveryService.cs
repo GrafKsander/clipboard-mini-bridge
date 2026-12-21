@@ -725,7 +725,7 @@ internal sealed class DeviceDiscoveryService : IDisposable
         }
 
         DeviceDiscovered?.Invoke(session.Device);
-        SetStatus($"Обнаружено устройств: {count} · сопряжение ещё не выполнено");
+        SetStatus($"Подключено устройств: {count}");
     }
 
     private void RemovePeer(PeerSession session)

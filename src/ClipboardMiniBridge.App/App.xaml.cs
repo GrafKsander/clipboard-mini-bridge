@@ -105,7 +105,6 @@ public partial class App : Application
 
         _trayAppIcon?.Dispose();
         _trayAppIcon = null;
-        }
 
         Shutdown();
     }
@@ -120,6 +119,9 @@ public partial class App : Application
             _trayIcon.Dispose();
             _trayIcon = null;
         }
+
+        _trayAppIcon?.Dispose();
+        _trayAppIcon = null;
 
         base.OnExit(e);
     }

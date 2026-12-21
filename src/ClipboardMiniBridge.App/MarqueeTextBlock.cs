@@ -1,4 +1,5 @@
 using System;
+using System.ComponentModel;
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
@@ -31,6 +32,13 @@ public sealed class MarqueeTextBlock : TextBlock
         Loaded += (_, _) => ScheduleUpdate();
         Unloaded += (_, _) => StopAnimation();
         SizeChanged += (_, _) => ScheduleUpdate();
+
+        RegisterLayoutProperty(FontSizeProperty);
+        RegisterLayoutProperty(FontFamilyProperty);
+        RegisterLayoutProperty(FontStyleProperty);
+        RegisterLayoutProperty(FontWeightProperty);
+        RegisterLayoutProperty(FontStretchProperty);
+        RegisterLayoutProperty(ForegroundProperty);
     }
 
     private static void OnTextChanged(DependencyObject sender, DependencyPropertyChangedEventArgs args)
@@ -41,18 +49,11 @@ public sealed class MarqueeTextBlock : TextBlock
         }
     }
 
-    protected override void OnPropertyChanged(DependencyPropertyChangedEventArgs e)
+    private void RegisterLayoutProperty(DependencyProperty property)
     {
-        base.OnPropertyChanged(e);
-        if (e.Property == FontSizeProperty ||
-            e.Property == FontFamilyProperty ||
-            e.Property == FontStyleProperty ||
-            e.Property == FontWeightProperty ||
-            e.Property == FontStretchProperty ||
-            e.Property == ForegroundProperty)
-        {
-            ScheduleUpdate();
-        }
+        DependencyPropertyDescriptor
+            .FromProperty(property, typeof(MarqueeTextBlock))?
+            .AddValueChanged(this, (_, _) => ScheduleUpdate());
     }
 
     private void ScheduleUpdate()

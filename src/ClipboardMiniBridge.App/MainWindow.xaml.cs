@@ -26,6 +26,7 @@ public partial class MainWindow : Window
 
     private readonly ObservableCollection<ClipboardHistoryItemViewModel> _historyItems = new();
     private readonly ObservableCollection<DiscoveredDevice> _availableDevices = new();
+    private readonly ObservableCollection<DiscoveredDevice> _connectedDevices = new();
     private DeviceDiscoveryService? _deviceDiscovery;
     private AppSettings _settings = new();
     private ClipboardHistoryStore? _historyStore;
@@ -40,6 +41,7 @@ public partial class MainWindow : Window
         InitializeComponent();
         HistoryItemsControl.ItemsSource = _historyItems;
         AvailableDevicesItemsControl.ItemsSource = _availableDevices;
+        ConnectedDevicesItemsControl.ItemsSource = _connectedDevices;
         LoadWindowSettings();
         InitializeSettingsControls();
 
@@ -94,6 +96,8 @@ public partial class MainWindow : Window
             _deviceDiscovery.DeviceDiscovered += OnDeviceDiscovered;
             _deviceDiscovery.DeviceUnavailable += OnDeviceUnavailable;
             _deviceDiscovery.StatusChanged += OnDiscoveryStatusChanged;
+            _deviceDiscovery.PairingRequestReceived += OnPairingRequestReceived;
+            _deviceDiscovery.PairingStateChanged += OnPairingStateChanged;
             _deviceDiscovery.Start();
         }
     }
@@ -107,6 +111,8 @@ public partial class MainWindow : Window
             _deviceDiscovery.DeviceDiscovered -= OnDeviceDiscovered;
             _deviceDiscovery.DeviceUnavailable -= OnDeviceUnavailable;
             _deviceDiscovery.StatusChanged -= OnDiscoveryStatusChanged;
+            _deviceDiscovery.PairingRequestReceived -= OnPairingRequestReceived;
+            _deviceDiscovery.PairingStateChanged -= OnPairingStateChanged;
             _deviceDiscovery.Dispose();
             _deviceDiscovery = null;
         }
@@ -1009,26 +1015,10 @@ public partial class MainWindow : Window
     {
         Dispatcher.InvokeAsync(() =>
         {
-            var existingIndex = -1;
-            for (var index = 0; index < _availableDevices.Count; index++)
-            {
-                if (string.Equals(_availableDevices[index].DeviceId, device.DeviceId, StringComparison.Ordinal))
-                {
-                    existingIndex = index;
-                    break;
-                }
-            }
-
-            if (existingIndex >= 0)
-            {
-                _availableDevices[existingIndex] = device;
-            }
-            else
-            {
-                _availableDevices.Add(device);
-            }
-
-            UpdateAvailableDevicesUi();
+            RemoveDeviceFromCollection(_availableDevices, device.DeviceId);
+            RemoveDeviceFromCollection(_connectedDevices, device.DeviceId);
+            (device.IsPaired ? _connectedDevices : _availableDevices).Add(device);
+            UpdateDevicesUi();
         });
     }
 
@@ -1036,16 +1026,96 @@ public partial class MainWindow : Window
     {
         Dispatcher.InvokeAsync(() =>
         {
-            var existing = _availableDevices.FirstOrDefault(
-                device => string.Equals(device.DeviceId, deviceId, StringComparison.Ordinal));
-
-            if (existing is not null)
-            {
-                _availableDevices.Remove(existing);
-            }
-
-            UpdateAvailableDevicesUi();
+            RemoveDeviceFromCollection(_availableDevices, deviceId);
+            RemoveDeviceFromCollection(_connectedDevices, deviceId);
+            UpdateDevicesUi();
         });
+    }
+
+    private void OnPairingRequestReceived(DiscoveredDevice device, string verificationCode)
+    {
+        Dispatcher.InvokeAsync(() =>
+        {
+            var answer = MessageBox.Show(
+                this,
+                $"Устройство «{device.Name}» запрашивает сопряжение.\n\n" +
+                $"Проверочный код: {verificationCode}\n\n" +
+                "Сравните код с тем, который отображается на другом устройстве. " +
+                "Если коды совпадают и вы инициировали это сопряжение, нажмите «Да».",
+                "Запрос сопряжения KDE Connect",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Question);
+
+            if (answer == MessageBoxResult.Yes)
+            {
+                _deviceDiscovery?.AcceptPairing(device.DeviceId);
+            }
+            else
+            {
+                _deviceDiscovery?.RejectPairing(device.DeviceId);
+            }
+        });
+    }
+
+    private void OnPairingStateChanged(DiscoveredDevice device, bool isPaired)
+    {
+        Dispatcher.InvokeAsync(() =>
+        {
+            RemoveDeviceFromCollection(_availableDevices, device.DeviceId);
+            RemoveDeviceFromCollection(_connectedDevices, device.DeviceId);
+            var updated = device with { IsPaired = isPaired };
+            (isPaired ? _connectedDevices : _availableDevices).Add(updated);
+            UpdateDevicesUi();
+        });
+    }
+
+    private static void RemoveDeviceFromCollection(
+        ObservableCollection<DiscoveredDevice> devices,
+        string deviceId)
+    {
+        var existing = devices.FirstOrDefault(
+            item => string.Equals(item.DeviceId, deviceId, StringComparison.Ordinal));
+        if (existing is not null) devices.Remove(existing);
+    }
+
+    private void PairDeviceButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not System.Windows.Controls.Button { Tag: string deviceId }) return;
+
+        var code = _deviceDiscovery?.RequestPairing(deviceId);
+        if (code is null)
+        {
+            MessageBox.Show(
+                this,
+                "Устройство больше не подключено или уже сопряжено.",
+                "Сопряжение",
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
+            return;
+        }
+
+        MessageBox.Show(
+            this,
+            $"Проверочный код: {code}\n\n" +
+            "Сравните его с кодом на Android-устройстве и подтвердите запрос там. " +
+            "Не подтверждайте сопряжение, если коды не совпадают.",
+            "Сопряжение KDE Connect",
+            MessageBoxButton.OK,
+            MessageBoxImage.Information);
+    }
+
+    private void UnpairDeviceButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not System.Windows.Controls.Button { Tag: string deviceId }) return;
+
+        var answer = MessageBox.Show(
+            this,
+            "Удалить сопряжение с этим устройством? Для повторного обмена данными потребуется сопрячь его заново.",
+            "Удаление сопряжения",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Warning);
+
+        if (answer == MessageBoxResult.Yes) _deviceDiscovery?.Unpair(deviceId);
     }
 
     private void OnDiscoveryStatusChanged(string status)
@@ -1053,13 +1123,21 @@ public partial class MainWindow : Window
         Dispatcher.InvokeAsync(() => DiscoveryStatusText.Text = status);
     }
 
-    private void UpdateAvailableDevicesUi()
+    private void UpdateDevicesUi()
     {
         AvailableDevicesCountText.Text = _availableDevices.Count.ToString();
         AvailableDevicesEmptyState.Visibility = _availableDevices.Count == 0
             ? Visibility.Visible
             : Visibility.Collapsed;
         AvailableDevicesItemsControl.Visibility = _availableDevices.Count == 0
+            ? Visibility.Collapsed
+            : Visibility.Visible;
+
+        ConnectedDevicesCountText.Text = _connectedDevices.Count.ToString();
+        ConnectedDevicesEmptyState.Visibility = _connectedDevices.Count == 0
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+        ConnectedDevicesItemsControl.Visibility = _connectedDevices.Count == 0
             ? Visibility.Collapsed
             : Visibility.Visible;
     }

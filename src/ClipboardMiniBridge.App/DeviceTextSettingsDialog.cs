@@ -88,7 +88,7 @@ internal sealed class DeviceTextSettingsDialog : Window
     {
         var checkBox = new CheckBox
         {
-            Content = text,
+            Content = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap },
             IsChecked = isChecked,
             Margin = new Thickness(0, 0, 0, 12),
             FontSize = 12,

@@ -786,16 +786,17 @@
                                     <TextBlock Text="Буфер обмена — изображения" FontSize="13" FontWeight="SemiBold"
                                                Foreground="{DynamicResource BodyTextBrush}" VerticalAlignment="Center"/>
                                     <CheckBox x:Name="ImagePluginEnabledCheckBox" Grid.Column="1"
-                                              Style="{StaticResource PluginSwitchCheckBox}" IsEnabled="False"
-                                              ToolTip="Синхронизация изображений будет доступна после реализации сетевого протокола"/>
+                                              Style="{StaticResource PluginSwitchCheckBox}"
+                                              Tag="ImagePluginEnabled"
+                                              Checked="DevicePluginSetting_Changed" Unchecked="DevicePluginSetting_Changed"/>
                                 </Grid>
                             </Expander.Header>
                             <StackPanel Margin="0,10,0,2">
-                                <TextBlock Text="Передача изображений пока не реализована. Параметры станут активны после добавления совместимого протокола."
+                                <TextBlock Text="Отдельный плагин изображений. Автоматическая отправка выполняется только для подключённых и сопряжённых устройств, где этот плагин включён."
                                            FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}"
                                            TextWrapping="Wrap" Margin="0,0,0,12"/>
                                 <CheckBox x:Name="ImageAutoShareCheckBox" Style="{StaticResource MaterialOptionCheckBox}"
-                                          Tag="ImageAutoShareEnabled" IsEnabled="False"
+                                          Tag="ImageAutoShareEnabled"
                                           Checked="DevicePluginSetting_Changed" Unchecked="DevicePluginSetting_Changed"
                                           Margin="0,0,0,12" HorizontalAlignment="Stretch">
                                     <local:MarqueeTextBlock Text="Автоматически отправлять изменения с этого компьютера"
@@ -805,7 +806,7 @@
                                     <TextBlock Text="Максимальный размер исходящего изображения" FontSize="11"
                                                Foreground="{DynamicResource BodyTextBrush}" VerticalAlignment="Center"
                                                TextWrapping="Wrap" Width="205"/>
-                                    <TextBox x:Name="ImageSizeTextBox" Style="{StaticResource RoundedCompactTextBox}" Width="58" Text="50" IsEnabled="False"
+                                    <TextBox x:Name="ImageSizeTextBox" Style="{StaticResource RoundedCompactTextBox}" Width="58" Text="50"
                                              LostFocus="ImageSizeTextBox_LostFocus" Padding="6,4"
                                              Background="{DynamicResource ChipSurfaceBrush}"
                                              Foreground="{DynamicResource BodyTextBrush}"

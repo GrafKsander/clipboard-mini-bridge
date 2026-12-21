@@ -102,6 +102,7 @@ public partial class MainWindow : Window
                 _deviceDiscovery.DeviceDiscovered += OnDeviceDiscovered;
                 _deviceDiscovery.DeviceUnavailable += OnDeviceUnavailable;
                 _deviceDiscovery.ClipboardTextPacketReceived += OnClipboardTextPacketReceived;
+                _deviceDiscovery.ClipboardImagePacketReceived += OnClipboardImagePacketReceived;
                 _deviceDiscovery.StatusChanged += OnDiscoveryStatusChanged;
                 _deviceDiscovery.PairingRequestReceived += OnPairingRequestReceived;
                 _deviceDiscovery.PairingStateChanged += OnPairingStateChanged;
@@ -129,6 +130,7 @@ public partial class MainWindow : Window
             _deviceDiscovery.DeviceDiscovered -= OnDeviceDiscovered;
             _deviceDiscovery.DeviceUnavailable -= OnDeviceUnavailable;
             _deviceDiscovery.ClipboardTextPacketReceived -= OnClipboardTextPacketReceived;
+            _deviceDiscovery.ClipboardImagePacketReceived -= OnClipboardImagePacketReceived;
             _deviceDiscovery.StatusChanged -= OnDiscoveryStatusChanged;
             _deviceDiscovery.PairingRequestReceived -= OnPairingRequestReceived;
             _deviceDiscovery.PairingStateChanged -= OnPairingStateChanged;
@@ -166,6 +168,7 @@ public partial class MainWindow : Window
             {
                 using var stream = new MemoryStream(imageBytes, writable: false);
                 _historyStore?.AddImage(stream, "image/png", "Этот компьютер");
+                SendImageToEnabledPeers(imageBytes, automatic: true);
             }
             catch (Exception exception) when (
                 exception is IOException or InvalidDataException or UnauthorizedAccessException)
@@ -183,6 +186,64 @@ public partial class MainWindow : Window
         {
             DiscoveryDiagnosticLog.Record($"Could not refresh local clipboard history: {exception.Message}");
         }
+    }
+
+    private void SendImageToEnabledPeers(byte[] imageBytes, bool automatic)
+    {
+        if (_deviceDiscovery is null)
+        {
+            return;
+        }
+
+        foreach (var device in _connectedDevices.ToArray())
+        {
+            var settings = _settings.GetSettingsForDevice(device.DeviceId);
+            if (!settings.ImagePluginEnabled ||
+                (automatic && !settings.ImageAutoShareEnabled) ||
+                imageBytes.LongLength > settings.MaxImageSizeMB * 1024L * 1024L)
+            {
+                continue;
+            }
+
+            _ = _deviceDiscovery.SendClipboardImageAsync(device.DeviceId, imageBytes, "image/png");
+        }
+    }
+
+    private void OnClipboardImagePacketReceived(DiscoveredDevice device, ClipboardImagePacket packet)
+    {
+        Dispatcher.InvokeAsync(() =>
+        {
+            var settings = _settings.GetSettingsForDevice(device.DeviceId);
+            if (!settings.ImagePluginEnabled || _clipboardCapture is null)
+            {
+                return;
+            }
+
+            var currentImage = _clipboardCapture.GetCurrentImageSnapshot();
+            if (currentImage is not null &&
+                currentImage.AsSpan().SequenceEqual(packet.ImageBytes))
+            {
+                return;
+            }
+
+            try
+            {
+                _clipboardCapture.SetImage(packet.ImageBytes);
+                using var stream = new MemoryStream(packet.ImageBytes, writable: false);
+                _historyStore?.AddImage(
+                    stream,
+                    packet.MimeType,
+                    device.Name,
+                    device.DeviceId);
+                RefreshHistory();
+            }
+            catch (Exception exception) when (
+                exception is IOException or InvalidDataException or UnauthorizedAccessException or
+                InvalidOperationException or System.Runtime.InteropServices.ExternalException)
+            {
+                DiscoveryDiagnosticLog.Record($"Could not apply received clipboard image from '{device.Name}': {exception.Message}");
+            }
+        });
     }
 
     private void SendTextToEnabledPeers(CapturedClipboardContent captured)
@@ -1314,6 +1375,44 @@ public partial class MainWindow : Window
         }
 
         var settings = _settings.GetSettingsForDevice(deviceId);
+        var imageSnapshot = _clipboardCapture.GetCurrentImageSnapshot();
+        if (imageSnapshot is { Length: > 0 })
+        {
+            if (!settings.ImagePluginEnabled)
+            {
+                MessageBox.Show(
+                    this,
+                    "Плагин изображений для этого устройства выключен. Включите его в настройках устройства.",
+                    "Clipboard Mini Bridge",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Information);
+                return;
+            }
+
+            if (imageSnapshot.LongLength > settings.MaxImageSizeMB * 1024L * 1024L)
+            {
+                MessageBox.Show(
+                    this,
+                    $"Изображение превышает установленный лимит {settings.MaxImageSizeMB} МиБ для этого устройства.",
+                    "Clipboard Mini Bridge",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Information);
+                return;
+            }
+
+            var imageSent = await _deviceDiscovery.SendClipboardImageAsync(deviceId, imageSnapshot, "image/png");
+            if (!imageSent)
+            {
+                MessageBox.Show(
+                    this,
+                    "Не удалось отправить изображение. Устройство должно быть подключено и сопряжено.",
+                    "Clipboard Mini Bridge",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+            }
+            return;
+        }
+
         if (!settings.TextPluginEnabled)
         {
             MessageBox.Show(
@@ -1330,7 +1429,7 @@ public partial class MainWindow : Window
         {
             MessageBox.Show(
                 this,
-                "В буфере Windows сейчас нет текста. Ручная передача изображений появится после реализации сетевого протокола.",
+                "В буфере Windows сейчас нет текста или поддерживаемого изображения.",
                 "Clipboard Mini Bridge",
                 MessageBoxButton.OK,
                 MessageBoxImage.Information);
@@ -1416,6 +1515,9 @@ public partial class MainWindow : Window
                 break;
             case "SendPasswords":
                 settings.SendPasswords = enabled;
+                break;
+            case "ImagePluginEnabled":
+                settings.ImagePluginEnabled = enabled;
                 break;
             case "ImageAutoShareEnabled":
                 settings.ImageAutoShareEnabled = enabled;

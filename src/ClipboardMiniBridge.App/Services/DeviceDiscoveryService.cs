@@ -10,6 +10,7 @@ using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using ClipboardMiniBridge.Models;
 
 namespace ClipboardMiniBridge.Services;
 
@@ -44,6 +45,14 @@ internal sealed class DeviceDiscoveryService : IDisposable
     private readonly object _outboundLock = new();
     private readonly HashSet<string> _pendingOutboundConnections = new(StringComparer.Ordinal);
     private readonly Dictionary<string, DateTimeOffset> _lastOutboundAttempt = new(StringComparer.Ordinal);
+    private static readonly HashSet<string> SupportedImageMimeTypes = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "image/jpeg", "image/jpg", "image/png", "image/webp", "image/gif",
+        "image/bmp", "image/heic", "image/heif", "image/avif"
+    };
+    private const string ClipboardImagePacketType = "kdeconnect.clipboard.image";
+    private const long MaximumClipboardImageBytes = 128L * 1024L * 1024L;
+    private const int PayloadTransferMinPort = 1739;
     private readonly object _knownPeersLock = new();
     private readonly Dictionary<string, KnownPeer> _knownPeers = new(StringComparer.Ordinal);
 
@@ -64,6 +73,7 @@ internal sealed class DeviceDiscoveryService : IDisposable
     public event Action<DiscoveredDevice, string>? PairingRequestReceived;
     public event Action<DiscoveredDevice, bool>? PairingStateChanged;
     public event Action<DiscoveredDevice, ClipboardTextPacket>? ClipboardTextPacketReceived;
+    public event Action<DiscoveredDevice, ClipboardImagePacket>? ClipboardImagePacketReceived;
 
     public DeviceDiscoveryService(DeviceIdentity identity)
     {
@@ -370,6 +380,283 @@ internal sealed class DeviceDiscoveryService : IDisposable
         finally
         {
             session.SendLock.Release();
+        }
+    }
+
+    public async Task<bool> SendClipboardImageAsync(
+        string deviceId,
+        byte[] imageBytes,
+        string mimeType = "image/png")
+    {
+        ArgumentNullException.ThrowIfNull(imageBytes);
+        var session = GetSession(deviceId);
+        if (session is null ||
+            imageBytes.Length == 0 ||
+            imageBytes.LongLength > MaximumClipboardImageBytes ||
+            !SupportedImageMimeTypes.Contains(mimeType))
+        {
+            return false;
+        }
+
+        lock (session.SyncRoot)
+        {
+            if (session.PairingState != PairingState.Paired)
+            {
+                return false;
+            }
+        }
+
+        TcpListener? payloadListener = null;
+        TcpClient? payloadClient = null;
+        SslStream? payloadStream = null;
+        using var transferTimeout = CancellationTokenSource.CreateLinkedTokenSource(_shutdown.Token);
+        transferTimeout.CancelAfter(TimeSpan.FromSeconds(30));
+        var token = transferTimeout.Token;
+        var transferId = Guid.NewGuid().ToString("N");
+        var checksum = Convert.ToHexString(SHA256.HashData(imageBytes)).ToLowerInvariant();
+
+        try
+        {
+            payloadListener = CreatePayloadListener(out var payloadPort);
+            var packet = JsonSerializer.SerializeToUtf8Bytes(new
+            {
+                id = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+                type = ClipboardImagePacketType,
+                body = new
+                {
+                    transferId,
+                    sourceDeviceId = _identity.DeviceId,
+                    mimeType = mimeType.ToLowerInvariant(),
+                    sha256 = checksum,
+                    filename = "clipboard-image"
+                },
+                payloadSize = imageBytes.LongLength,
+                payloadTransferInfo = new { port = payloadPort }
+            });
+            var line = new byte[packet.Length + 1];
+            Buffer.BlockCopy(packet, 0, line, 0, packet.Length);
+            line[^1] = (byte)'\\n';
+            await SendPacketAsync(session, line);
+
+            payloadClient = await payloadListener.AcceptTcpClientAsync(token);
+            payloadClient.NoDelay = true;
+            payloadStream = new SslStream(
+                payloadClient.GetStream(),
+                leaveInnerStreamOpen: false,
+                (_, certificate, _, _) =>
+                {
+                    if (certificate is null) return false;
+                    try
+                    {
+                        var der = certificate.GetRawCertData();
+                        using var candidate = X509CertificateLoader.LoadCertificate(der);
+                        ValidatePeerCertificate(candidate, session.Device.DeviceId);
+                        return _trustedDevices.MatchesCertificate(session.Device.DeviceId, der);
+                    }
+                    catch (Exception validationError)
+                    {
+                        DiscoveryDiagnosticLog.Record($"Image TLS peer certificate rejected for '{session.Device.Name}': {validationError.Message}");
+                        return false;
+                    }
+                });
+
+            await payloadStream.AuthenticateAsServerAsync(
+                new SslServerAuthenticationOptions
+                {
+                    ServerCertificate = _identity.Certificate,
+                    ClientCertificateRequired = true,
+                    EnabledSslProtocols = SslProtocols.Tls12,
+                    CertificateRevocationCheckMode = X509RevocationMode.NoCheck
+                },
+                token);
+
+            if (!payloadStream.IsMutuallyAuthenticated ||
+                payloadStream.RemoteCertificate is null)
+            {
+                throw new AuthenticationException("Image payload TLS session is not mutually authenticated.");
+            }
+
+            var remoteDer = payloadStream.RemoteCertificate.Export(X509ContentType.Cert);
+            if (!_trustedDevices.MatchesCertificate(session.Device.DeviceId, remoteDer))
+            {
+                throw new AuthenticationException("Image payload certificate does not match the paired Android device.");
+            }
+
+            await payloadStream.WriteAsync(imageBytes, token);
+            await payloadStream.FlushAsync(token);
+            DiscoveryDiagnosticLog.Record($"Sent clipboard image to '{session.Device.Name}'; transfer={transferId[..8]}, mime={mimeType}, bytes={imageBytes.Length}.");
+            return true;
+        }
+        catch (Exception exception)
+        {
+            DiscoveryDiagnosticLog.Record($"Image send to '{session.Device.Name}' failed: {exception.GetType().Name}: {exception.Message}");
+            return false;
+        }
+        finally
+        {
+            payloadStream?.Dispose();
+            payloadClient?.Dispose();
+            payloadListener?.Stop();
+        }
+    }
+
+    private static TcpListener CreatePayloadListener(out int selectedPort)
+    {
+        for (var port = PayloadTransferMinPort; port <= MaxTcpPort; port++)
+        {
+            var listener = new TcpListener(IPAddress.Any, port);
+            try
+            {
+                listener.Server.ExclusiveAddressUse = true;
+                listener.Start(backlog: 1);
+                selectedPort = port;
+                return listener;
+            }
+            catch (SocketException)
+            {
+                listener.Stop();
+            }
+        }
+
+        selectedPort = 0;
+        throw new SocketException((int)SocketError.AddressAlreadyInUse);
+    }
+
+    private async Task ReceiveClipboardImageAsync(PeerSession session, ClipboardImageHeader header)
+    {
+        TcpClient? client = null;
+        SslStream? payloadStream = null;
+        using var transferTimeout = CancellationTokenSource.CreateLinkedTokenSource(_shutdown.Token);
+        transferTimeout.CancelAfter(TimeSpan.FromMinutes(3));
+        var token = transferTimeout.Token;
+
+        try
+        {
+            if (!IPAddress.TryParse(session.Device.Address, out var peerAddress) ||
+                peerAddress.AddressFamily != AddressFamily.InterNetwork)
+            {
+                throw new InvalidDataException("The paired peer does not have a valid IPv4 address.");
+            }
+
+            client = new TcpClient(AddressFamily.InterNetwork) { NoDelay = true };
+            await client.ConnectAsync(peerAddress, header.PayloadPort, token);
+            payloadStream = new SslStream(
+                client.GetStream(),
+                leaveInnerStreamOpen: false,
+                (_, certificate, _, _) =>
+                {
+                    if (certificate is null) return false;
+                    try
+                    {
+                        var der = certificate.GetRawCertData();
+                        using var candidate = X509CertificateLoader.LoadCertificate(der);
+                        ValidatePeerCertificate(candidate, session.Device.DeviceId);
+                        return _trustedDevices.MatchesCertificate(session.Device.DeviceId, der);
+                    }
+                    catch (Exception validationError)
+                    {
+                        DiscoveryDiagnosticLog.Record($"Incoming image TLS certificate rejected for '{session.Device.Name}': {validationError.Message}");
+                        return false;
+                    }
+                });
+
+            await payloadStream.AuthenticateAsClientAsync(
+                new SslClientAuthenticationOptions
+                {
+                    TargetHost = session.Device.DeviceId,
+                    ClientCertificateContext = _clientCertificateContext,
+                    EnabledSslProtocols = SslProtocols.Tls12,
+                    CertificateRevocationCheckMode = X509RevocationMode.NoCheck
+                },
+                token);
+
+            if (!payloadStream.IsMutuallyAuthenticated ||
+                payloadStream.RemoteCertificate is null)
+            {
+                throw new AuthenticationException("Image payload TLS session is not mutually authenticated.");
+            }
+
+            var remoteDer = payloadStream.RemoteCertificate.Export(X509ContentType.Cert);
+            if (!_trustedDevices.MatchesCertificate(session.Device.DeviceId, remoteDer))
+            {
+                throw new AuthenticationException("Incoming image payload certificate does not match the paired Android device.");
+            }
+
+            var imageBytes = new byte[checked((int)header.PayloadSize)];
+            var offset = 0;
+            while (offset < imageBytes.Length)
+            {
+                var read = await payloadStream.ReadAsync(imageBytes.AsMemory(offset), token);
+                if (read == 0)
+                {
+                    throw new EndOfStreamException($"Image payload ended early ({offset}/{imageBytes.Length} bytes).");
+                }
+                offset += read;
+            }
+
+            var checksum = Convert.ToHexString(SHA256.HashData(imageBytes)).ToLowerInvariant();
+            if (!CryptographicOperations.FixedTimeEquals(
+                    Encoding.ASCII.GetBytes(checksum),
+                    Encoding.ASCII.GetBytes(header.Sha256)))
+            {
+                throw new InvalidDataException("Incoming image SHA-256 checksum does not match.");
+            }
+
+            ClipboardImagePacketReceived?.Invoke(
+                session.Device,
+                new ClipboardImagePacket(header.TransferId, header.MimeType, imageBytes, checksum));
+            DiscoveryDiagnosticLog.Record($"Received verified clipboard image from '{session.Device.Name}'; transfer={header.TransferId[..8]}, mime={header.MimeType}, bytes={imageBytes.Length}.");
+        }
+        catch (Exception exception)
+        {
+            DiscoveryDiagnosticLog.Record($"Image receive from '{session.Device.Name}' failed: {exception.GetType().Name}: {exception.Message}");
+        }
+        finally
+        {
+            payloadStream?.Dispose();
+            client?.Dispose();
+        }
+    }
+
+    private static bool TryParseClipboardImageHeader(string line, string expectedSourceDeviceId, out ClipboardImageHeader? header)
+    {
+        header = null;
+        try
+        {
+            using var document = JsonDocument.Parse(line, new JsonDocumentOptions { MaxDepth = 16 });
+            var root = document.RootElement;
+            if (!root.TryGetProperty("type", out var type) ||
+                type.GetString() != ClipboardImagePacketType)
+            {
+                return false;
+            }
+
+            var body = root.GetProperty("body");
+            var transferId = body.GetProperty("transferId").GetString() ?? string.Empty;
+            var sourceDeviceId = body.GetProperty("sourceDeviceId").GetString() ?? string.Empty;
+            var mimeType = body.GetProperty("mimeType").GetString() ?? string.Empty;
+            var sha256 = body.GetProperty("sha256").GetString()?.ToLowerInvariant() ?? string.Empty;
+            var payloadSize = root.GetProperty("payloadSize").GetInt64();
+            var payloadPort = root.GetProperty("payloadTransferInfo").GetProperty("port").GetInt32();
+
+            if (sourceDeviceId != expectedSourceDeviceId ||
+                transferId.Length is 0 or > 128 ||
+                !SupportedImageMimeTypes.Contains(mimeType) ||
+                sha256.Length != 64 ||
+                sha256.Any(character => !Uri.IsHexDigit(character)) ||
+                payloadSize is <= 0 or > MaximumClipboardImageBytes ||
+                payloadPort is < PayloadTransferMinPort or > MaxTcpPort)
+            {
+                return false;
+            }
+
+            header = new ClipboardImageHeader(transferId, mimeType.ToLowerInvariant(), sha256, payloadSize, payloadPort);
+            return true;
+        }
+        catch (Exception exception) when (
+            exception is JsonException or InvalidOperationException or KeyNotFoundException or FormatException)
+        {
+            return false;
         }
     }
 
@@ -1253,6 +1540,24 @@ internal sealed class DeviceDiscoveryService : IDisposable
             {
                 await HandlePairingPacketAsync(session, pair, timestamp);
             }
+            else if (TryParseClipboardImageHeader(line, session.Device.DeviceId, out var imageHeader) &&
+                     imageHeader is not null)
+            {
+                bool isPaired;
+                lock (session.SyncRoot)
+                {
+                    isPaired = session.PairingState == PairingState.Paired;
+                }
+
+                if (isPaired)
+                {
+                    await ReceiveClipboardImageAsync(session, imageHeader);
+                }
+                else
+                {
+                    DiscoveryDiagnosticLog.Record($"Ignored clipboard image packet from unpaired device '{session.Device.Name}'.");
+                }
+            }
             else if (ClipboardTextProtocol.TryParse(line, out var clipboardPacket) &&
                      clipboardPacket is not null)
             {
@@ -1534,12 +1839,14 @@ internal sealed class DeviceDiscoveryService : IDisposable
             ["incomingCapabilities"] = new[]
             {
                 ClipboardTextProtocol.ClipboardPacketType,
-                ClipboardTextProtocol.ClipboardConnectPacketType
+                ClipboardTextProtocol.ClipboardConnectPacketType,
+                ClipboardImagePacketType
             },
             ["outgoingCapabilities"] = new[]
             {
                 ClipboardTextProtocol.ClipboardPacketType,
-                ClipboardTextProtocol.ClipboardConnectPacketType
+                ClipboardTextProtocol.ClipboardConnectPacketType,
+                ClipboardImagePacketType
             }
         };
 
@@ -1761,6 +2068,13 @@ internal sealed class DeviceDiscoveryService : IDisposable
 
         _shutdown.Dispose();
     }
+
+    private sealed record ClipboardImageHeader(
+        string TransferId,
+        string MimeType,
+        string Sha256,
+        long PayloadSize,
+        int PayloadPort);
 
     private sealed record KnownPeer(
         IdentityPacket Identity,

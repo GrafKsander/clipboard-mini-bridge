@@ -36,6 +36,7 @@ internal sealed class ClipboardCaptureService : IDisposable
     private string? _currentText;
     private long _currentTextTimestampUnixMs;
     private bool _currentTextIsSensitive;
+    private byte[]? _currentImagePng;
 
     public (string Text, long TimestampUnixMs, bool IsSensitive)? GetCurrentTextSnapshot()
     {
@@ -43,6 +44,12 @@ internal sealed class ClipboardCaptureService : IDisposable
         return _currentText is null
             ? null
             : (_currentText, _currentTextTimestampUnixMs, _currentTextIsSensitive);
+    }
+
+    public byte[]? GetCurrentImageSnapshot()
+    {
+        VerifyDispatcher();
+        return _currentImagePng?.ToArray();
     }
 
     public event Action<CapturedClipboardContent>? ClipboardChanged;
@@ -138,6 +145,7 @@ internal sealed class ClipboardCaptureService : IDisposable
             _currentText = null;
             _currentTextTimestampUnixMs = 0;
             _currentTextIsSensitive = false;
+            _currentImagePng = null;
             return;
         }
 
@@ -158,6 +166,7 @@ internal sealed class ClipboardCaptureService : IDisposable
         _currentText = captured.Text;
         _currentTextTimestampUnixMs = captured.Text is null ? 0 : captured.TimestampUnixMs;
         _currentTextIsSensitive = captured.Text is not null && captured.IsSensitive;
+        _currentImagePng = captured.ImagePng?.ToArray();
         ClipboardChanged?.Invoke(captured);
     }
 
@@ -178,6 +187,7 @@ internal sealed class ClipboardCaptureService : IDisposable
         Clipboard.SetText(text, TextDataFormat.UnicodeText);
         _lastProgrammaticFingerprint = CreateTextFingerprint(text);
         _currentText = text;
+        _currentImagePng = null;
         _currentTextTimestampUnixMs = timestampUnixMs > 0
             ? timestampUnixMs
             : DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
@@ -198,7 +208,8 @@ internal sealed class ClipboardCaptureService : IDisposable
         bitmap.Freeze();
 
         Clipboard.SetImage(bitmap);
-        _lastProgrammaticFingerprint = CreateImageFingerprint(EncodePng(bitmap));
+        _currentImagePng = EncodePng(bitmap);
+        _lastProgrammaticFingerprint = CreateImageFingerprint(_currentImagePng);
         _currentText = null;
         _currentTextTimestampUnixMs = 0;
         _currentTextIsSensitive = false;

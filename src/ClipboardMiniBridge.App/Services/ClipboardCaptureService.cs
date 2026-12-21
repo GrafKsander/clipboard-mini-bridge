@@ -170,7 +170,7 @@ internal sealed class ClipboardCaptureService : IDisposable
         }
     }
 
-    public void SetText(string text, long timestampUnixMs = 0)
+    public void SetText(string text, long timestampUnixMs = 0, bool isSensitive = false)
     {
         ArgumentNullException.ThrowIfNull(text);
         VerifyDispatcher();
@@ -181,7 +181,7 @@ internal sealed class ClipboardCaptureService : IDisposable
         _currentTextTimestampUnixMs = timestampUnixMs > 0
             ? timestampUnixMs
             : DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-        _currentTextIsSensitive = false;
+        _currentTextIsSensitive = isSensitive;
     }
 
     public void SetImage(byte[] pngBytes)

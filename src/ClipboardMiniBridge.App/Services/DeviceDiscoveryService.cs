@@ -112,12 +112,11 @@ internal sealed class DeviceDiscoveryService : IDisposable
 
         lock (session.SyncRoot)
         {
+            _trustedDevices.Remove(deviceId);
             CancelPairingTimeout(session);
             session.PairingState = PairingState.NotPaired;
+            session.Device = session.Device with { IsPaired = false };
         }
-
-        _trustedDevices.Remove(deviceId);
-        session.Device = session.Device with { IsPaired = false };
         _ = SendUnpairPacketAsync(session);
         PairingStateChanged?.Invoke(session.Device, false);
     }
@@ -646,15 +645,15 @@ internal sealed class DeviceDiscoveryService : IDisposable
                 wasPending = session.PairingState is PairingState.Requested or PairingState.RequestedByPeer or PairingState.Accepting;
                 if (wasPaired || wasPending)
                 {
+                    if (wasPaired) _trustedDevices.Remove(session.Device.DeviceId);
                     CancelPairingTimeout(session);
                     session.PairingState = PairingState.NotPaired;
+                    if (wasPaired) session.Device = session.Device with { IsPaired = false };
                 }
             }
 
             if (wasPaired)
             {
-                _trustedDevices.Remove(session.Device.DeviceId);
-                session.Device = session.Device with { IsPaired = false };
                 DiscoveryDiagnosticLog.Record($"Peer unpaired '{session.Device.Name}'.");
                 PairingStateChanged?.Invoke(session.Device, false);
             }

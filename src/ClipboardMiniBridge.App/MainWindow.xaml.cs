@@ -1328,10 +1328,7 @@ public partial class MainWindow : Window
         }
 
         var current = GetEditableDeviceSettings(deviceId);
-        var dialog = new DeviceTextSettingsDialog(device.Name, current)
-        {
-            Owner = this
-        };
+        var dialog = new DeviceTextSettingsDialog(this, device.Name, current);
 
         if (dialog.ShowDialog() != true)
         {

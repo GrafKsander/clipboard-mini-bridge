@@ -823,6 +823,11 @@ public partial class MainWindow : Window
 
         RefreshLocalizedSettingsComboBoxes();
         RefreshDeviceLanguageBindings();
+
+        // Recreate history item view models so computed labels (for example,
+        // the local source name "This computer") are evaluated in the new language.
+        RefreshHistory();
+
         ScheduleLocalizationRefresh();
     }
 

@@ -67,6 +67,7 @@ public partial class MainWindow : Window
                 MessageBoxImage.Warning);
         }
 
+        LocalizationService.LanguageChanged += LocalizationService_LanguageChanged;
         Loaded += MainWindow_Loaded;
         Deactivated += MainWindow_Deactivated;
         Closed += MainWindow_Closed;
@@ -94,6 +95,7 @@ public partial class MainWindow : Window
     private void MainWindow_Loaded(object sender, RoutedEventArgs e)
     {
         _clipboardCapture?.Start();
+        ScheduleLocalizationRefresh();
 
         if (_deviceDiscovery is null &&
             System.Windows.Application.Current is App app &&
@@ -130,6 +132,7 @@ public partial class MainWindow : Window
 
     private void MainWindow_Closed(object? sender, EventArgs e)
     {
+        LocalizationService.LanguageChanged -= LocalizationService_LanguageChanged;
         Microsoft.Win32.SystemEvents.UserPreferenceChanged -= SystemEvents_UserPreferenceChanged;
 
         if (_deviceDiscovery is not null)
@@ -432,6 +435,8 @@ public partial class MainWindow : Window
             EmptyHistoryDescription.Text =
                 LocalizationService.T("Попробуйте переключить вкладку или фильтр, чтобы увидеть другие записи.");
         }
+
+        ScheduleLocalizationRefresh();
     }
 
     private ImageSource? LoadImagePreview(ClipboardHistoryEntry entry)
@@ -729,6 +734,7 @@ public partial class MainWindow : Window
             };
             ApplyTheme();
             LocalizationService.SetLanguageMode(_settings.LanguageMode);
+            RefreshLocalizedSettingsComboBoxes();
             LocalizationService.ApplyToWindow(this);
         }
         finally
@@ -804,9 +810,102 @@ public partial class MainWindow : Window
         };
 
         LocalizationService.SetLanguageMode(_settings.LanguageMode);
-        LocalizationService.ApplyToWindow(this);
-        (System.Windows.Application.Current as App)?.RefreshTrayLanguage();
         SaveApplicationSettings();
+    }
+
+    private void LocalizationService_LanguageChanged(object? sender, EventArgs e)
+    {
+        if (!Dispatcher.CheckAccess())
+        {
+            Dispatcher.InvokeAsync(() => LocalizationService_LanguageChanged(sender, e));
+            return;
+        }
+
+        RefreshLocalizedSettingsComboBoxes();
+        RefreshDeviceLanguageBindings();
+        ScheduleLocalizationRefresh();
+    }
+
+    private void RefreshLocalizedSettingsComboBoxes()
+    {
+        var wasInitializing = _isInitializingSettings;
+        _isInitializingSettings = true;
+        try
+        {
+            SetLocalizedComboItems(StartupModeComboBox, "Компактное окно", "Большое окно");
+            StartupModeComboBox.SelectedIndex = _settings.StartExpanded ? 1 : 0;
+
+            SetLocalizedComboItems(ThemeComboBox, "Автоматически", "Светлая", "Тёмная");
+            ThemeComboBox.SelectedIndex = _settings.ThemeMode switch
+            {
+                "Light" => 1,
+                "Dark" => 2,
+                _ => 0
+            };
+
+            SetLocalizedComboItems(LanguageComboBox, "Автоматически", "Русский", "Українська", "English");
+            LanguageComboBox.SelectedIndex = _settings.LanguageMode switch
+            {
+                "ru" => 1,
+                "uk" => 2,
+                "en" => 3,
+                _ => 0
+            };
+        }
+        finally
+        {
+            _isInitializingSettings = wasInitializing;
+        }
+    }
+
+    private static void SetLocalizedComboItems(
+        System.Windows.Controls.ComboBox comboBox,
+        params string[] sourceLabels)
+    {
+        comboBox.Items.Clear();
+        foreach (var sourceLabel in sourceLabels)
+        {
+            comboBox.Items.Add(new System.Windows.Controls.ComboBoxItem
+            {
+                Content = LocalizationService.T(sourceLabel)
+            });
+        }
+    }
+
+    private void RefreshDeviceLanguageBindings()
+    {
+        for (var i = 0; i < _availableDevices.Count; i++)
+        {
+            _availableDevices[i] = _availableDevices[i] with { };
+        }
+
+        for (var i = 0; i < _connectedDevices.Count; i++)
+        {
+            _connectedDevices[i] = _connectedDevices[i] with { };
+        }
+
+        if (_selectedDeviceId is not null)
+        {
+            var selectedDevice = _connectedDevices.FirstOrDefault(
+                device => string.Equals(device.DeviceId, _selectedDeviceId, StringComparison.Ordinal));
+            if (selectedDevice is not null)
+            {
+                DeviceDetailsSubtitle.Text = selectedDevice.Details;
+            }
+        }
+    }
+
+    private void ScheduleLocalizationRefresh()
+    {
+        if (!Dispatcher.CheckAccess())
+        {
+            Dispatcher.InvokeAsync(ScheduleLocalizationRefresh);
+            return;
+        }
+
+        Dispatcher.BeginInvoke(
+            System.Windows.Threading.DispatcherPriority.ContextIdle,
+            new Action(() => LocalizationService.ApplyToWindow(this)));
     }
 
     private void ApplyTheme()
@@ -1269,6 +1368,7 @@ public partial class MainWindow : Window
         SetNavigationButtonState(BufferNavigationButton, section == BufferSection);
         SetNavigationButtonState(DevicesNavigationButton, section == DevicesSection);
         SetNavigationButtonState(SettingsNavigationButton, section == SettingsSection);
+        ScheduleLocalizationRefresh();
     }
 
     private void SetNavigationButtonState(System.Windows.Controls.Button button, bool selected)
@@ -1587,6 +1687,7 @@ public partial class MainWindow : Window
 
         DeviceListView.Visibility = Visibility.Collapsed;
         DeviceDetailsView.Visibility = Visibility.Visible;
+        ScheduleLocalizationRefresh();
     }
 
     private void DeviceDetailsBackButton_Click(object sender, RoutedEventArgs e)
@@ -1734,6 +1835,8 @@ public partial class MainWindow : Window
         SavedDevicesItemsControl.Visibility = _savedDevices.Count == 0
             ? Visibility.Collapsed
             : Visibility.Visible;
+
+        ScheduleLocalizationRefresh();
     }
 
     protected override void OnClosing(CancelEventArgs e)

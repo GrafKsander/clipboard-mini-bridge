@@ -74,7 +74,8 @@ internal sealed class ClipboardHistoryStore
         string text,
         string? sourceDeviceName = null,
         string? sourceDeviceId = null,
-        DateTimeOffset? createdAtUtc = null)
+        DateTimeOffset? createdAtUtc = null,
+        bool isSensitive = false)
     {
         ArgumentNullException.ThrowIfNull(text);
 
@@ -82,6 +83,7 @@ internal sealed class ClipboardHistoryStore
         {
             ContentType = ClipboardContentType.Text,
             TextContent = text,
+            IsSensitive = isSensitive,
             SourceDeviceName = NormalizeOptional(sourceDeviceName),
             SourceDeviceId = NormalizeOptional(sourceDeviceId),
             CreatedAtUtc = (createdAtUtc ?? DateTimeOffset.UtcNow).ToUniversalTime()
@@ -114,7 +116,8 @@ internal sealed class ClipboardHistoryStore
         string mimeType,
         string? sourceDeviceName = null,
         string? sourceDeviceId = null,
-        DateTimeOffset? createdAtUtc = null)
+        DateTimeOffset? createdAtUtc = null,
+        bool isSensitive = false)
     {
         ArgumentNullException.ThrowIfNull(imageStream);
         if (!imageStream.CanRead)
@@ -177,6 +180,7 @@ internal sealed class ClipboardHistoryStore
                 {
                     Id = id,
                     ContentType = ClipboardContentType.Image,
+                    IsSensitive = isSensitive,
                     ImageFileName = fileName,
                     MimeType = normalizedMimeType,
                     SizeBytes = totalBytes,
@@ -266,12 +270,15 @@ internal sealed class ClipboardHistoryStore
         }
     }
 
-    public int Clear()
+    public int Clear(bool includePinned = true)
     {
         lock (_gate)
         {
             var previous = _entries;
-            _entries = new List<ClipboardHistoryEntry>();
+            _entries = includePinned
+                ? new List<ClipboardHistoryEntry>()
+                : previous.Where(entry => entry.IsPinned).ToList();
+            var removedCount = previous.Count - _entries.Count;
             try
             {
                 SaveEntries();
@@ -284,7 +291,7 @@ internal sealed class ClipboardHistoryStore
 
             _metadataContainsInvalidEntries = false;
             CleanupOrphanedFiles();
-            return previous.Count;
+            return removedCount;
         }
     }
 

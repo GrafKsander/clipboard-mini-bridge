@@ -9,6 +9,15 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>ClipboardMiniBridge</RootNamespace>
     <AssemblyName>ClipboardMiniBridge</AssemblyName>
+    <ApplicationIcon>Assets\ClipboardMiniBridge.ico</ApplicationIcon>
   </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="BouncyCastle.Cryptography" Version="2.7.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Content Include="Assets\ClipboardMiniBridge.ico" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
 
 </Project>

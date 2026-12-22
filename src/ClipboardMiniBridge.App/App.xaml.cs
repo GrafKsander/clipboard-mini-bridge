@@ -1,4 +1,5 @@
 using System.Drawing;
+using System.IO;
 using Application = System.Windows.Application;
 using StartupEventArgs = System.Windows.StartupEventArgs;
 using ExitEventArgs = System.Windows.ExitEventArgs;
@@ -10,6 +11,7 @@ namespace ClipboardMiniBridge;
 public partial class App : Application
 {
     private Forms.NotifyIcon? _trayIcon;
+    private Icon? _trayAppIcon;
 
     internal Services.DeviceIdentity? DeviceIdentity { get; private set; }
 
@@ -33,9 +35,52 @@ public partial class App : Application
             return;
         }
 
+        var startHidden = e.Args.Any(argument =>
+            string.Equals(argument, Services.AutoStartService.StartupArgument, StringComparison.OrdinalIgnoreCase));
+
+        try
+        {
+            Services.AutoStartService.MigrateExistingEntry();
+        }
+        catch (Exception exception)
+        {
+            Services.DiscoveryDiagnosticLog.Record(
+                $"Could not migrate the Windows startup entry: {exception.Message}");
+        }
+
         MainWindow = new ClipboardMiniBridge.MainWindow();
-        MainWindow.Show();
+        var iconPath = Path.Combine(AppContext.BaseDirectory, "Assets", "ClipboardMiniBridge.ico");
+        if (File.Exists(iconPath))
+        {
+            MainWindow.Icon = new System.Windows.Media.Imaging.BitmapImage(new Uri(iconPath));
+        }
+
         InitializeTrayIcon();
+
+        if (startHidden)
+        {
+            // Initialize the HWND and Loaded-based background services without flashing a window.
+            MainWindow.Opacity = 0;
+            MainWindow.ShowInTaskbar = false;
+            MainWindow.ShowActivated = false;
+            MainWindow.Show();
+            MainWindow.Dispatcher.BeginInvoke(
+                System.Windows.Threading.DispatcherPriority.ApplicationIdle,
+                new Action(() =>
+                {
+                    if (MainWindow.IsVisible)
+                    {
+                        MainWindow.Hide();
+                    }
+
+                    MainWindow.Opacity = 1;
+                    MainWindow.ShowInTaskbar = true;
+                }));
+        }
+        else
+        {
+            MainWindow.Show();
+        }
     }
 
     private void InitializeTrayIcon()
@@ -48,11 +93,29 @@ public partial class App : Application
         _trayIcon = new Forms.NotifyIcon
         {
             Text = "Clipboard Mini Bridge",
-            Icon = SystemIcons.Application,
+            Icon = LoadApplicationIcon(),
             ContextMenuStrip = menu,
             Visible = true
         };
-        _trayIcon.DoubleClick += (_, _) => ShowMainWindow();
+        _trayIcon.MouseClick += (_, eventArgs) =>
+        {
+            if (eventArgs.Button == Forms.MouseButtons.Left)
+            {
+                ShowMainWindow();
+            }
+        };
+    }
+
+    private Icon LoadApplicationIcon()
+    {
+        var iconPath = Path.Combine(AppContext.BaseDirectory, "Assets", "ClipboardMiniBridge.ico");
+        if (!File.Exists(iconPath))
+        {
+            return SystemIcons.Application;
+        }
+
+        _trayAppIcon = new Icon(iconPath);
+        return _trayAppIcon;
     }
 
     private void ShowMainWindow()
@@ -62,6 +125,8 @@ public partial class App : Application
             return;
         }
 
+        MainWindow.Opacity = 1;
+        MainWindow.ShowInTaskbar = true;
         MainWindow.Show();
         if (MainWindow.WindowState == WindowState.Minimized)
         {
@@ -85,6 +150,9 @@ public partial class App : Application
             _trayIcon = null;
         }
 
+        _trayAppIcon?.Dispose();
+        _trayAppIcon = null;
+
         Shutdown();
     }
 
@@ -98,6 +166,9 @@ public partial class App : Application
             _trayIcon.Dispose();
             _trayIcon = null;
         }
+
+        _trayAppIcon?.Dispose();
+        _trayAppIcon = null;
 
         base.OnExit(e);
     }

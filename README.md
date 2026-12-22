@@ -1,16 +1,21 @@
 # Clipboard Mini Bridge
 
-A lightweight Windows clipboard client for KDE Connect-compatible Android devices.
+A lightweight Windows clipboard client for KDE Connect-compatible Android devices. It provides text and image clipboard synchronization while remaining independent of the full KDE Connect desktop application.
 
-> **AI-assisted / vibe-coded project:** developed with the help of AI tools, with architecture, implementation decisions and verification reviewed throughout development.
+Clipboard Mini Bridge is designed to coexist with KDE Connect for Windows: use this app for clipboard synchronization and keep the other KDE Connect desktop features. If both applications are running, disable the KDE Connect for Windows clipboard plugin to avoid competing clipboard handlers.
 
-The project is independent of KDE Connect for Windows. It is intended to handle text and image clipboard synchronization while allowing the full KDE Connect desktop application to continue providing its other features.
+## Compatibility
+
+- **Text clipboard:** uses the standard KDE Connect text clipboard protocol and is intended to work with the standard KDE Connect Android client as well as compatible forks.
+- **Image clipboard:** uses a separate extension implemented by a custom Android fork. Image synchronization does **not** work with the standard KDE Connect client on Android or with the standard KDE Connect desktop client on Windows.
+- Android users enable or disable their clipboard plugins manually. This application does not change Android plugin settings remotely.
+- Clipboard Mini Bridge is not a replacement for the full KDE Connect desktop application.
 
 ## Technology
 
 - C# / .NET 10
-- WPF
-- No third-party NuGet packages in the initial prototype
+- WPF and Windows clipboard APIs
+- BouncyCastle.Cryptography for the Android-compatible image payload TLS connection
 
 ## Build
 
@@ -25,27 +30,16 @@ The project targets Windows because WPF and the Windows clipboard APIs are Windo
 
 ## Portable data
 
-The application is designed to store its settings under:
+The application stores its data beside the executable, under the `data` directory. For example:
 
 ```
 <data beside executable>\data\settings.json
 ```
 
-This location is intentional for the planned portable distribution. Keep the whole folder together when moving the application. Do not place the application in a write-protected directory if it needs to save settings.
+Keep the whole application folder together when moving the portable build. Do not place it in a write-protected directory if it needs to save settings, clipboard history or device identity.
 
-## Project documentation
+## License
 
-- [Protocol compatibility notes](docs/PROTOCOL.md)
-- [Implementation roadmap](docs/ROADMAP.md)
+The Clipboard Mini Bridge source code is licensed under the MIT License. See [LICENSE](LICENSE).
 
-## Scope
-
-- Android users enable or disable the Android clipboard plugins themselves.
-- The client must never remotely change Android plugin settings.
-- The standard KDE Connect text clipboard protocol remains unchanged.
-- Image clipboard synchronization is a separate capability implemented by the Android fork.
-- This client is not a replacement for the full KDE Connect desktop application.
-
-## Licensing
-
-No license has been selected for this repository yet. No Android-fork source code has been copied into this prototype. Review the applicable KDE Connect licensing and dependency terms before choosing a license or reusing implementation code.
+Third-party dependencies retain their own licenses. See [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

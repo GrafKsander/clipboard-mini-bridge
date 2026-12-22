@@ -1,6 +1,7 @@
 <Window x:Class="ClipboardMiniBridge.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:ClipboardMiniBridge"
         Title="Clipboard Mini Bridge"
         Width="390" Height="590"
         MinWidth="390" MinHeight="590"
@@ -267,6 +268,104 @@
                 </Setter.Value>
             </Setter>
         </Style>
+        <Style x:Key="MaterialOptionCheckBox" TargetType="CheckBox">
+            <Setter Property="Foreground" Value="{DynamicResource BodyTextBrush}"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="Focusable" Value="True"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="CheckBox">
+                        <Grid MinHeight="20">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="16"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Border x:Name="Box" Width="16" Height="16" CornerRadius="4"
+                                    BorderThickness="1.5" BorderBrush="{DynamicResource SecondaryTextBrush}"
+                                    Background="Transparent" VerticalAlignment="Center"/>
+                            <Path x:Name="CheckMark" Grid.Column="0"
+                                  Data="M 3,8 L 6.5,11.5 L 13,4"
+                                  Stroke="White" StrokeThickness="2"
+                                  StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                  StrokeLineJoin="Round" Visibility="Collapsed"
+                                  VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                            <ContentPresenter Grid.Column="1" Margin="9,0,0,0"
+                                              VerticalAlignment="Center"
+                                              HorizontalAlignment="Stretch"
+                                              RecognizesAccessKey="True"/>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Box" Property="Background" Value="{DynamicResource AccentBrush}"/>
+                                <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+                                <Setter TargetName="CheckMark" Property="Visibility" Value="Visible"/>
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.45"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="RoundedCompactTextBox" TargetType="TextBox">
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TextBox">
+                        <Border x:Name="TextBoxSurface"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="7" Padding="{TemplateBinding Padding}">
+                            <ScrollViewer x:Name="PART_ContentHost"
+                                          VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="TextBoxSurface" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="TextBoxSurface" Property="Opacity" Value="0.45"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="PluginSwitchCheckBox" TargetType="CheckBox">
+            <Setter Property="Focusable" Value="True"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="CheckBox">
+                        <Grid Width="38" Height="22">
+                            <Border x:Name="Track" CornerRadius="11"
+                                    Background="{DynamicResource BorderBrush}"/>
+                            <Border x:Name="Thumb" Width="16" Height="16" CornerRadius="8"
+                                    Background="{DynamicResource SurfaceBrush}"
+                                    HorizontalAlignment="Left" Margin="3,0,0,0"/>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Track" Property="Background" Value="{DynamicResource AccentBrush}"/>
+                                <Setter TargetName="Thumb" Property="HorizontalAlignment" Value="Right"/>
+                                <Setter TargetName="Thumb" Property="Margin" Value="0,0,3,0"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.45"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </Window.Resources>
 
     <Border Background="{DynamicResource AppBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="18">
@@ -340,7 +439,7 @@
                         <Button x:Name="ClearHistoryButton" Grid.Column="1" Content="Очистить"
                                 Style="{StaticResource PillButton}" Padding="10,7"
                                 IsEnabled="False" Click="ClearHistoryButton_Click"
-                                ToolTip="Очистить всю локальную историю, включая закреплённые записи"/>
+                                ToolTip="Очистить историю; закреплённые записи сохраняются по умолчанию"/>
                     </Grid>
                 </Border>
 
@@ -469,7 +568,7 @@
 
             <!-- Devices section: available peers are discovered through KDE Connect LAN identity exchange -->
             <Grid x:Name="DevicesSection" Grid.Row="1" Grid.Column="1" Visibility="Collapsed" Margin="16,12">
-                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <ScrollViewer x:Name="DeviceListView" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                     <StackPanel>
                         <TextBlock Text="Устройства" FontSize="18" FontWeight="SemiBold"
                                    Foreground="{DynamicResource PrimaryTextBrush}" Margin="2,0,0,4"/>
@@ -498,7 +597,9 @@
                                         <DataTemplate>
                                             <Border Background="{DynamicResource ChipSurfaceBrush}"
                                                     BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
-                                                    CornerRadius="10" Padding="11" Margin="0,0,0,8">
+                                                    CornerRadius="10" Padding="11" Margin="0,0,0,8"
+                                                    Cursor="Hand" ToolTip="Открыть настройки устройства"
+                                                    MouseLeftButtonUp="ConnectedDeviceCard_MouseLeftButtonUp">
                                                 <Grid>
                                                     <Grid.ColumnDefinitions>
                                                         <ColumnDefinition Width="*"/>
@@ -513,12 +614,8 @@
                                                                    Margin="0,3,0,0"/>
                                                     </StackPanel>
                                                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="8,0,0,0">
-                                                        <Button Content="Отправить текст"
+                                                        <Button Content="Передать буфер"
                                                                 Tag="{Binding DeviceId}" Click="ManualSendTextButton_Click"
-                                                                Style="{StaticResource PillButton}" Padding="9,5"
-                                                                Margin="0,0,0,5"/>
-                                                        <Button Content="Настроить текст"
-                                                                Tag="{Binding DeviceId}" Click="DeviceTextSettingsButton_Click"
                                                                 Style="{StaticResource PillButton}" Padding="9,5"
                                                                 Margin="0,0,0,5"/>
                                                         <Button Content="Отвязать"
@@ -533,6 +630,49 @@
                                 <TextBlock Text="Здесь отображаются устройства с подтверждённым сопряжением."
                                            FontSize="10" Foreground="{DynamicResource MutedTextBrush}" TextWrapping="Wrap"
                                            TextAlignment="Center" Margin="8,0,8,8"/>
+                            </StackPanel>
+                        </Expander>
+
+                        <Expander IsExpanded="True" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                                  BorderThickness="1" Padding="12" Margin="0,0,0,10">
+                            <Expander.Header>
+                                <DockPanel LastChildFill="True">
+                                    <TextBlock Text="Сохранённые устройства" FontSize="13"
+                                               FontWeight="SemiBold" Foreground="{DynamicResource BodyTextBrush}"/>
+                                    <TextBlock x:Name="SavedDevicesCountText" Text="0" DockPanel.Dock="Right"
+                                               Foreground="{DynamicResource MutedTextBrush}" FontSize="11" Margin="8,0,2,0"/>
+                                </DockPanel>
+                            </Expander.Header>
+                            <StackPanel Margin="0,10,0,2">
+                                <TextBlock x:Name="SavedDevicesEmptyState" Text="Сохранённых устройств пока нет"
+                                           FontSize="12" Foreground="{DynamicResource BodyTextBrush}"
+                                           HorizontalAlignment="Center" Margin="0,4,0,5"/>
+                                <ItemsControl x:Name="SavedDevicesItemsControl" Visibility="Collapsed">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border Background="{DynamicResource ChipSurfaceBrush}"
+                                                    BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                                                    CornerRadius="10" Padding="11" Margin="0,0,0,8">
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="*"/>
+                                                        <ColumnDefinition Width="Auto"/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                                                        <TextBlock Text="{Binding Name}" FontSize="12" FontWeight="SemiBold"
+                                                                   Foreground="{DynamicResource PrimaryTextBrush}"/>
+                                                        <TextBlock Text="Не в сети · ранее сопряжено" FontSize="10"
+                                                                   Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,3,0,0"/>
+                                                    </StackPanel>
+                                                    <Button Grid.Column="1" Content="Отозвать" Tag="{Binding DeviceId}"
+                                                            Click="RevokeSavedDeviceButton_Click"
+                                                            Style="{StaticResource PillButton}" Padding="9,5"
+                                                            VerticalAlignment="Center" Margin="8,0,0,0"/>
+                                                </Grid>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
                             </StackPanel>
                         </Expander>
 
@@ -594,6 +734,95 @@
                         </Border>
                     </StackPanel>
                 </ScrollViewer>
+                <ScrollViewer x:Name="DeviceDetailsView" Visibility="Collapsed"
+                              VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel>
+                        <Button Content="‹  Назад" Click="DeviceDetailsBackButton_Click"
+                                Style="{StaticResource PillButton}" HorizontalAlignment="Left"
+                                Padding="12,7" Margin="0,0,0,12"/>
+                        <TextBlock x:Name="DeviceDetailsTitle" Text="Устройство" FontSize="18"
+                                   FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}"
+                                   TextWrapping="Wrap" Margin="2,0,0,3"/>
+                        <TextBlock x:Name="DeviceDetailsSubtitle" Text="Настройки синхронизации"
+                                   FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}"
+                                   TextWrapping="Wrap" Margin="2,0,0,14"/>
+                        <Grid Margin="0,0,0,10">
+                            <Expander x:Name="TextPluginExpander" IsExpanded="True"
+                                      Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                                      BorderThickness="1" Padding="12" HorizontalContentAlignment="Stretch">
+                                <Expander.Header>
+                                    <TextBlock Text="Буфер обмена — текст" FontSize="13" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource BodyTextBrush}" VerticalAlignment="Center"
+                                               Margin="0,0,54,0"/>
+                                </Expander.Header>
+                            <StackPanel Margin="0,10,0,2">
+                                <CheckBox x:Name="TextAutoShareCheckBox" Style="{StaticResource MaterialOptionCheckBox}"
+                                          Tag="TextAutoShareEnabled" Checked="DevicePluginSetting_Changed"
+                                          Unchecked="DevicePluginSetting_Changed" Margin="0,0,0,12"
+                                          HorizontalAlignment="Stretch">
+                                    <TextBlock Text="Автоматически отправлять изменения с этого компьютера"
+                                               Foreground="{DynamicResource BodyTextBrush}" FontSize="12"
+                                               TextWrapping="Wrap" HorizontalAlignment="Stretch" MaxWidth="280"/>
+                                </CheckBox>
+                                <CheckBox x:Name="SendPasswordsCheckBox" Style="{StaticResource MaterialOptionCheckBox}"
+                                          Tag="SendPasswords" Checked="DevicePluginSetting_Changed"
+                                          Unchecked="DevicePluginSetting_Changed" Margin="0,0,0,4"
+                                          HorizontalAlignment="Stretch">
+                                    <TextBlock Text="Разрешить отправку содержимого с пометкой менеджера паролей"
+                                               Foreground="{DynamicResource BodyTextBrush}" FontSize="12"
+                                               TextWrapping="Wrap" HorizontalAlignment="Stretch" MaxWidth="280"/>
+                                </CheckBox>
+                            </StackPanel>
+                            </Expander>
+                            <CheckBox x:Name="TextPluginEnabledCheckBox"
+                                      Style="{StaticResource PluginSwitchCheckBox}" Tag="TextPluginEnabled"
+                                      HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,10,12,0"
+                                      Checked="DevicePluginSetting_Changed" Unchecked="DevicePluginSetting_Changed"
+                                      ToolTip="Включить текстовую синхронизацию"/>
+                        </Grid>
+                        <Grid Margin="0,0,0,10">
+                            <Expander x:Name="ImagePluginExpander" IsExpanded="False"
+                                      Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                                      BorderThickness="1" Padding="12" HorizontalContentAlignment="Stretch">
+                                <Expander.Header>
+                                    <TextBlock Text="Буфер обмена — изображения" FontSize="13" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource BodyTextBrush}" VerticalAlignment="Center"
+                                               Margin="0,0,54,0"/>
+                                </Expander.Header>
+                            <StackPanel Margin="0,10,0,2">
+                                <TextBlock Text="Отдельный плагин изображений. Автоматическая отправка выполняется только для подключённых и сопряжённых устройств, где этот плагин включён."
+                                           FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}"
+                                           TextWrapping="Wrap" Margin="0,0,0,12"/>
+                                <CheckBox x:Name="ImageAutoShareCheckBox" Style="{StaticResource MaterialOptionCheckBox}"
+                                          Tag="ImageAutoShareEnabled"
+                                          Checked="DevicePluginSetting_Changed" Unchecked="DevicePluginSetting_Changed"
+                                          Margin="0,0,0,12" HorizontalAlignment="Stretch">
+                                    <TextBlock Text="Автоматически отправлять изменения с этого компьютера"
+                                               Foreground="{DynamicResource BodyTextBrush}" FontSize="12"
+                                               TextWrapping="Wrap" HorizontalAlignment="Stretch" MaxWidth="250"/>
+                                </CheckBox>
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <TextBlock Text="Максимальный размер исходящего изображения" FontSize="11"
+                                               Foreground="{DynamicResource BodyTextBrush}" VerticalAlignment="Center"
+                                               TextWrapping="Wrap" Width="205"/>
+                                    <TextBox x:Name="ImageSizeTextBox" Style="{StaticResource RoundedCompactTextBox}" Width="58" Text="50"
+                                             LostFocus="ImageSizeTextBox_LostFocus" Padding="6,4"
+                                             Background="{DynamicResource ChipSurfaceBrush}"
+                                             Foreground="{DynamicResource BodyTextBrush}"
+                                             BorderBrush="{DynamicResource BorderBrush}"/>
+                                    <TextBlock Text="МиБ" FontSize="11" Margin="5,0,0,0"
+                                               Foreground="{DynamicResource SecondaryTextBrush}" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </StackPanel>
+                            </Expander>
+                            <CheckBox x:Name="ImagePluginEnabledCheckBox"
+                                      Style="{StaticResource PluginSwitchCheckBox}"
+                                      Tag="ImagePluginEnabled"
+                                      HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,10,12,0"
+                                      Checked="DevicePluginSetting_Changed" Unchecked="DevicePluginSetting_Changed"/>
+                        </Grid>
+                    </StackPanel>
+                </ScrollViewer>
             </Grid>
 
             <Grid x:Name="SettingsSection" Grid.Row="1" Grid.Column="1" Visibility="Collapsed" Margin="16,12">
@@ -610,19 +839,17 @@
                             <StackPanel>
                                 <TextBlock Text="Поведение приложения" FontSize="13" FontWeight="SemiBold"
                                            Foreground="{DynamicResource BodyTextBrush}" Margin="0,0,0,10"/>
-                                <Grid Margin="0,0,0,10">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
+                                <CheckBox x:Name="AutoStartCheckBox"
+                                          Style="{StaticResource MaterialOptionCheckBox}"
+                                          HorizontalAlignment="Stretch" Margin="0,0,0,10"
+                                          Checked="AutoStartCheckBox_Changed" Unchecked="AutoStartCheckBox_Changed">
                                     <StackPanel>
-                                        <TextBlock Text="Автозапуск" FontSize="12" Foreground="{DynamicResource BodyTextBrush}"/>
+                                        <TextBlock Text="Автозапуск" FontSize="12"
+                                                   Foreground="{DynamicResource BodyTextBrush}"/>
                                         <TextBlock Text="Запускать приложение вместе с Windows"
                                                    FontSize="10" Foreground="{DynamicResource MutedTextBrush}"/>
                                     </StackPanel>
-                                    <CheckBox x:Name="AutoStartCheckBox" Grid.Column="1" VerticalAlignment="Center"
-                                              Checked="AutoStartCheckBox_Changed" Unchecked="AutoStartCheckBox_Changed"/>
-                                </Grid>
+                                </CheckBox>
                                 <Border Height="1" Background="{DynamicResource DividerBrush}" Margin="0,0,0,10"/>
                                 <Grid>
                                     <Grid.ColumnDefinitions>

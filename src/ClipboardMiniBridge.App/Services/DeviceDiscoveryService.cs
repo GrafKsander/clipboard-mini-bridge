@@ -691,7 +691,7 @@ internal sealed class DeviceDiscoveryService : IDisposable
             ServerCertificateValidated && ClientCertificatePresented;
 
         protected override ProtocolVersion[] GetSupportedVersions() =>
-            new[] { ProtocolVersion.TLSv12 };
+            new[] { Org.BouncyCastle.Tls.ProtocolVersion.TLSv12 };
 
         protected override int[] GetSupportedCipherSuites() =>
             TlsUtilities.GetSupportedCipherSuites(Crypto, new[]

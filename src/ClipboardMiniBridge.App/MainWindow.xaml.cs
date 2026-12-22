@@ -530,7 +530,7 @@ public partial class MainWindow : Window
         var buttons = new System.Windows.Controls.StackPanel
         {
             Orientation = System.Windows.Controls.Orientation.Horizontal,
-            HorizontalAlignment = HorizontalAlignment.Right
+            HorizontalAlignment = System.Windows.HorizontalAlignment.Right
         };
         var cancelButton = new System.Windows.Controls.Button
         {
@@ -1129,8 +1129,8 @@ public partial class MainWindow : Window
                 }
 
                 var cursor = System.Windows.Forms.Cursor.Position;
-                var topLeft = PointToScreen(new Point(0, 0));
-                var bottomRight = PointToScreen(new Point(ActualWidth, ActualHeight));
+                var topLeft = PointToScreen(new System.Windows.Point(0, 0));
+                var bottomRight = PointToScreen(new System.Windows.Point(ActualWidth, ActualHeight));
                 var cursorInsideWindow =
                     cursor.X >= topLeft.X && cursor.X <= bottomRight.X &&
                     cursor.Y >= topLeft.Y && cursor.Y <= bottomRight.Y;

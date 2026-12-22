@@ -7,10 +7,11 @@ internal static class AutoStartService
 {
     private const string RunKeyPath = @"Software\Microsoft\Windows\CurrentVersion\Run";
     private const string ApplicationValueName = "ClipboardMiniBridge";
+    public const string StartupArgument = "--autostart";
 
     public static bool IsEnabled()
     {
-        using var key = Registry.CurrentUser.OpenSubKey(RunKeyPath, writable: false);
+        using var key = Registry.CurrentUser.OpenSubKey(RunKeyPath, writable: true);
         var configuredPath = key?.GetValue(ApplicationValueName) as string;
         if (string.IsNullOrWhiteSpace(configuredPath))
         {
@@ -18,11 +19,44 @@ internal static class AutoStartService
         }
 
         var executablePath = Environment.ProcessPath;
-        return executablePath is not null &&
-               string.Equals(
-                   NormalizeCommandPath(configuredPath),
-                   Path.GetFullPath(executablePath),
-                   StringComparison.OrdinalIgnoreCase);
+        var isEnabled = executablePath is not null &&
+            string.Equals(
+                NormalizeCommandPath(configuredPath),
+                Path.GetFullPath(executablePath),
+                StringComparison.OrdinalIgnoreCase);
+
+        if (isEnabled && key is not null &&
+            !configuredPath.Contains(StartupArgument, StringComparison.OrdinalIgnoreCase))
+        {
+            key.SetValue(
+                ApplicationValueName,
+                $"\"{Path.GetFullPath(executablePath!)}\" {StartupArgument}");
+        }
+
+        return isEnabled;
+    }
+
+    public static void MigrateExistingEntry()
+    {
+        using var key = Registry.CurrentUser.OpenSubKey(RunKeyPath, writable: true);
+        var configuredPath = key?.GetValue(ApplicationValueName) as string;
+        var executablePath = Environment.ProcessPath;
+
+        if (key is null ||
+            string.IsNullOrWhiteSpace(configuredPath) ||
+            string.IsNullOrWhiteSpace(executablePath) ||
+            !string.Equals(
+                NormalizeCommandPath(configuredPath),
+                Path.GetFullPath(executablePath),
+                StringComparison.OrdinalIgnoreCase) ||
+            configuredPath.Contains(StartupArgument, StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        key.SetValue(
+            ApplicationValueName,
+            $"\"{Path.GetFullPath(executablePath)}\" {StartupArgument}");
     }
 
     public static void SetEnabled(bool enabled)
@@ -42,7 +76,9 @@ internal static class AutoStartService
             throw new InvalidOperationException("The application executable path could not be determined.");
         }
 
-        key.SetValue(ApplicationValueName, $"\"{Path.GetFullPath(executablePath)}\"");
+        key.SetValue(
+            ApplicationValueName,
+            $"\"{Path.GetFullPath(executablePath)}\" {StartupArgument}");
     }
 
     private static string NormalizeCommandPath(string command)

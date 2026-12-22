@@ -68,9 +68,12 @@ public sealed class AppSettings
 
         ThemeMode = ThemeMode is "Light" or "Dark" ? ThemeMode : "System";
         LanguageMode = LanguageMode is "ru" or "uk" or "en" ? LanguageMode : "System";
-        ClipboardHistoryLimit = ClipboardHistoryLimit is 25 or 50 or 100 or 500 or 1000
-            ? ClipboardHistoryLimit
-            : 100;
+        ClipboardHistoryLimit = ClipboardHistoryLimit switch
+        {
+            5 or 10 => 25,
+            25 or 50 or 100 or 500 or 1000 => ClipboardHistoryLimit,
+            _ => 100
+        };
 
         DefaultDeviceSettings ??= new DevicePluginSettings();
         DefaultDeviceSettings.Normalize();

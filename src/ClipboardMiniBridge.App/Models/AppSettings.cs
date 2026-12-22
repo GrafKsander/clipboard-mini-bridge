@@ -25,11 +25,8 @@ public sealed class AppSettings
     // Supported values: System, ru, uk, en. System follows the Windows display language.
     public string LanguageMode { get; set; } = "System";
 
-    // Local clipboard history limits; defaults match the Android fork.
+    // Maximum number of unpinned local clipboard history entries.
     public int ClipboardHistoryLimit { get; set; } = 100;
-
-    // 0 means unlimited retention.
-    public int ClipboardHistoryRetentionDays { get; set; } = 30;
 
     // Defaults are used until a paired device has its own settings entry.
     public DevicePluginSettings DefaultDeviceSettings { get; set; } = new();
@@ -71,12 +68,9 @@ public sealed class AppSettings
 
         ThemeMode = ThemeMode is "Light" or "Dark" ? ThemeMode : "System";
         LanguageMode = LanguageMode is "ru" or "uk" or "en" ? LanguageMode : "System";
-        ClipboardHistoryLimit = ClipboardHistoryLimit is 5 or 10 or 25 or 50 or 100
+        ClipboardHistoryLimit = ClipboardHistoryLimit is 25 or 50 or 100 or 500 or 1000
             ? ClipboardHistoryLimit
             : 100;
-        ClipboardHistoryRetentionDays = ClipboardHistoryRetentionDays is 0 or 7 or 14 or 30 or 90 or 180 or 365
-            ? ClipboardHistoryRetentionDays
-            : 30;
 
         DefaultDeviceSettings ??= new DevicePluginSettings();
         DefaultDeviceSettings.Normalize();

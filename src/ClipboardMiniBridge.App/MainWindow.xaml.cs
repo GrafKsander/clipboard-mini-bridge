@@ -474,26 +474,90 @@ public partial class MainWindow : Window
             return;
         }
 
-        var result = MessageBox.Show(
-            "Очистить всю историю буфера обмена? Будут удалены также все закреплённые записи. Это действие нельзя отменить.",
-            "Очистка истории",
-            MessageBoxButton.YesNo,
-            MessageBoxImage.Warning,
-            MessageBoxResult.No);
-
-        if (result == MessageBoxResult.Yes)
+        var confirmation = ShowClearHistoryDialog();
+        if (!confirmation.Confirmed)
         {
-            try
-            {
-                _historyStore.Clear();
-                RefreshHistory();
-            }
-            catch (Exception exception) when (
-                exception is IOException or UnauthorizedAccessException)
-            {
-                ShowHistoryStorageError(exception);
-            }
+            return;
         }
+
+        try
+        {
+            _historyStore.Clear(includePinned: confirmation.IncludePinned);
+            RefreshHistory();
+        }
+        catch (Exception exception) when (
+            exception is IOException or UnauthorizedAccessException)
+        {
+            ShowHistoryStorageError(exception);
+        }
+    }
+
+    private (bool Confirmed, bool IncludePinned) ShowClearHistoryDialog()
+    {
+        var includePinnedCheckBox = new System.Windows.Controls.CheckBox
+        {
+            Content = "Удалить также закреплённые записи",
+            IsChecked = false,
+            FontSize = 12,
+            Foreground = (Brush)FindResource("BodyTextBrush"),
+            Margin = new Thickness(0, 14, 0, 18),
+            VerticalAlignment = VerticalAlignment.Center
+        };
+
+        var dialog = new Window
+        {
+            Title = "Очистка истории",
+            Width = 350,
+            SizeToContent = SizeToContent.Height,
+            ResizeMode = ResizeMode.NoResize,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            Owner = this,
+            ShowInTaskbar = false,
+            Background = (Brush)FindResource("SurfaceBrush"),
+            Content = null
+        };
+
+        var content = new System.Windows.Controls.StackPanel
+        {
+            Margin = new Thickness(20)
+        };
+        content.Children.Add(new System.Windows.Controls.TextBlock
+        {
+            Text = "Очистить историю буфера обмена? Закреплённые записи по умолчанию останутся.",
+            TextWrapping = TextWrapping.Wrap,
+            FontSize = 13,
+            Foreground = (Brush)FindResource("BodyTextBrush")
+        });
+        content.Children.Add(includePinnedCheckBox);
+
+        var buttons = new System.Windows.Controls.StackPanel
+        {
+            Orientation = System.Windows.Controls.Orientation.Horizontal,
+            HorizontalAlignment = HorizontalAlignment.Right
+        };
+        var cancelButton = new System.Windows.Controls.Button
+        {
+            Content = "Отмена",
+            MinWidth = 82,
+            Padding = new Thickness(12, 7, 12, 7),
+            Margin = new Thickness(0, 0, 8, 0),
+            IsCancel = true
+        };
+        var clearButton = new System.Windows.Controls.Button
+        {
+            Content = "Очистить",
+            MinWidth = 82,
+            Padding = new Thickness(12, 7, 12, 7),
+            IsDefault = true
+        };
+        clearButton.Click += (_, _) => dialog.DialogResult = true;
+        buttons.Children.Add(cancelButton);
+        buttons.Children.Add(clearButton);
+        content.Children.Add(buttons);
+        dialog.Content = content;
+
+        var confirmed = dialog.ShowDialog() == true;
+        return (confirmed, includePinnedCheckBox.IsChecked == true);
     }
 
     private void HistoryCard_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)

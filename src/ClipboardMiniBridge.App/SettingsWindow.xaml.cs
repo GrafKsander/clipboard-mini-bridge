@@ -27,7 +27,6 @@ public partial class SettingsWindow : Window
             TextSendPasswordsCheckBox.IsChecked = pluginSettings.SendPasswords;
             ImagePluginEnabledCheckBox.IsChecked = pluginSettings.ImagePluginEnabled;
             ImageAutoShareCheckBox.IsChecked = pluginSettings.ImageAutoShareEnabled;
-            ImageSendPasswordsCheckBox.IsChecked = pluginSettings.ImageSendPasswords;
             MaxImageSizeTextBox.Text = pluginSettings.MaxImageSizeMB.ToString();
             DataPathText.Text = SettingsStore.DataDirectory;
         }
@@ -64,7 +63,6 @@ public partial class SettingsWindow : Window
         pluginSettings.SendPasswords = TextSendPasswordsCheckBox.IsChecked == true;
         pluginSettings.ImagePluginEnabled = ImagePluginEnabledCheckBox.IsChecked == true;
         pluginSettings.ImageAutoShareEnabled = ImageAutoShareCheckBox.IsChecked == true;
-        pluginSettings.ImageSendPasswords = ImageSendPasswordsCheckBox.IsChecked == true;
         pluginSettings.MaxImageSizeMB = maxImageSizeMB;
 
         try

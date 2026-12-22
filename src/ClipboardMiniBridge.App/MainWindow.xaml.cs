@@ -171,7 +171,7 @@ public partial class MainWindow : Window
             try
             {
                 using var stream = new MemoryStream(imageBytes, writable: false);
-                _historyStore?.AddImage(stream, "image/png", "Этот компьютер", isSensitive: captured.IsSensitive);
+                _historyStore?.AddImage(stream, "image/png", "Этот компьютер");
             }
             catch (Exception exception) when (
                 exception is IOException or InvalidDataException or UnauthorizedAccessException)
@@ -182,8 +182,7 @@ public partial class MainWindow : Window
             SendImageToEnabledPeers(
                 imageBytes,
                 automatic: true,
-                captureEventId: captured.EventId.ToString(System.Globalization.CultureInfo.InvariantCulture),
-                isSensitive: captured.IsSensitive);
+                captureEventId: captured.EventId.ToString(System.Globalization.CultureInfo.InvariantCulture));
         }
 
         try
@@ -200,8 +199,7 @@ public partial class MainWindow : Window
     private void SendImageToEnabledPeers(
         byte[] imageBytes,
         bool automatic,
-        string? captureEventId = null,
-        bool isSensitive = false)
+        string? captureEventId = null)
     {
         if (_deviceDiscovery is null)
         {
@@ -213,7 +211,6 @@ public partial class MainWindow : Window
             var settings = _settings.GetSettingsForDevice(device.DeviceId);
             if (!settings.ImagePluginEnabled ||
                 (automatic && !settings.ImageAutoShareEnabled) ||
-                (isSensitive && !settings.ImageSendPasswords) ||
                 imageBytes.LongLength > settings.MaxImageSizeMB * 1024L * 1024L)
             {
                 continue;
@@ -381,7 +378,6 @@ public partial class MainWindow : Window
             TextPluginEnabled = current.TextPluginEnabled,
             TextAutoShareEnabled = current.TextAutoShareEnabled,
             SendPasswords = current.SendPasswords,
-            ImageSendPasswords = current.ImageSendPasswords,
             ImagePluginEnabled = current.ImagePluginEnabled,
             ImageAutoShareEnabled = current.ImageAutoShareEnabled,
             MaxImageSizeMB = current.MaxImageSizeMB
@@ -586,8 +582,7 @@ public partial class MainWindow : Window
                         SendImageToEnabledPeers(
                             File.ReadAllBytes(imagePath),
                             automatic: false,
-                            captureEventId: $"history-copy-{Guid.NewGuid():N}",
-                            isSensitive: item.Entry.IsSensitive);
+                            captureEventId: $"history-copy-{Guid.NewGuid():N}");
                     }
                     catch (Exception exception) when (
                         exception is IOException or UnauthorizedAccessException)
@@ -1581,7 +1576,6 @@ public partial class MainWindow : Window
         TextPluginEnabledCheckBox.IsChecked = settings.TextPluginEnabled;
         TextAutoShareCheckBox.IsChecked = settings.TextAutoShareEnabled;
         SendPasswordsCheckBox.IsChecked = settings.SendPasswords;
-        ImageSendPasswordsCheckBox.IsChecked = settings.ImageSendPasswords;
         ImagePluginEnabledCheckBox.IsChecked = settings.ImagePluginEnabled;
         ImageAutoShareCheckBox.IsChecked = settings.ImageAutoShareEnabled;
         ImageSizeTextBox.Text = settings.MaxImageSizeMB.ToString();
@@ -1628,9 +1622,6 @@ public partial class MainWindow : Window
                 break;
             case "ImageAutoShareEnabled":
                 settings.ImageAutoShareEnabled = enabled;
-                break;
-            case "ImageSendPasswords":
-                settings.ImageSendPasswords = enabled;
                 break;
             default:
                 return;

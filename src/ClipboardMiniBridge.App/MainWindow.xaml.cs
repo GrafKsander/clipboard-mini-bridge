@@ -53,7 +53,9 @@ public partial class MainWindow : Window
 
         try
         {
-            _historyStore = new ClipboardHistoryStore();
+            _historyStore = new ClipboardHistoryStore(
+                _settings.ClipboardHistoryLimit,
+                _settings.ClipboardHistoryRetentionDays);
             RefreshHistory();
             _clipboardCapture = new ClipboardCaptureService(this);
             _clipboardCapture.ClipboardChanged += OnClipboardChanged;
@@ -797,6 +799,31 @@ public partial class MainWindow : Window
         SaveApplicationSettings();
     }
 
+    private void HistoryLimitComboBox_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+    {
+        if (_isInitializingSettings || HistoryLimitComboBox.SelectedIndex < 0) return;
+
+        _settings.ClipboardHistoryLimit = new[] { 5, 10, 25, 50, 100 }[HistoryLimitComboBox.SelectedIndex];
+        _historyStore?.ConfigureRetention(
+            _settings.ClipboardHistoryLimit,
+            _settings.ClipboardHistoryRetentionDays);
+        SaveApplicationSettings();
+        RefreshHistory();
+    }
+
+    private void HistoryRetentionComboBox_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+    {
+        if (_isInitializingSettings || HistoryRetentionComboBox.SelectedIndex < 0) return;
+
+        _settings.ClipboardHistoryRetentionDays =
+            new[] { 7, 14, 30, 90, 180, 365, 0 }[HistoryRetentionComboBox.SelectedIndex];
+        _historyStore?.ConfigureRetention(
+            _settings.ClipboardHistoryLimit,
+            _settings.ClipboardHistoryRetentionDays);
+        SaveApplicationSettings();
+        RefreshHistory();
+    }
+
     private void LanguageComboBox_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
     {
         if (_isInitializingSettings || LanguageComboBox.SelectedIndex < 0) return;
@@ -856,6 +883,20 @@ public partial class MainWindow : Window
                 "en" => 3,
                 _ => 0
             };
+
+            SetLocalizedComboItems(
+                HistoryLimitComboBox,
+                "5 записей", "10 записей", "25 записей", "50 записей", "100 записей");
+            HistoryLimitComboBox.SelectedIndex = Array.IndexOf(
+                new[] { 5, 10, 25, 50, 100 }, _settings.ClipboardHistoryLimit);
+            if (HistoryLimitComboBox.SelectedIndex < 0) HistoryLimitComboBox.SelectedIndex = 4;
+
+            SetLocalizedComboItems(
+                HistoryRetentionComboBox,
+                "7 дней", "14 дней", "30 дней", "90 дней", "180 дней", "365 дней", "Неограниченно");
+            HistoryRetentionComboBox.SelectedIndex = Array.IndexOf(
+                new[] { 7, 14, 30, 90, 180, 365, 0 }, _settings.ClipboardHistoryRetentionDays);
+            if (HistoryRetentionComboBox.SelectedIndex < 0) HistoryRetentionComboBox.SelectedIndex = 2;
         }
         finally
         {
@@ -1087,7 +1128,9 @@ public partial class MainWindow : Window
             Topmost = _settings.KeepOnTop;
             UpdateTopmostButton();
             InitializeSettingsControls();
-            _historyStore = new ClipboardHistoryStore();
+            _historyStore = new ClipboardHistoryStore(
+                _settings.ClipboardHistoryLimit,
+                _settings.ClipboardHistoryRetentionDays);
             RefreshHistory();
             SaveApplicationSettings();
 

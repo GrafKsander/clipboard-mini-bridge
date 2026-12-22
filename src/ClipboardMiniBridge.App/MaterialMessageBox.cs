@@ -2,6 +2,9 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Effects;
+using Panel = System.Windows.Controls.Panel;
+using Button = System.Windows.Controls.Button;
+using Brush = System.Windows.Media.Brush;
 using ClipboardMiniBridge.Services;
 
 namespace ClipboardMiniBridge;

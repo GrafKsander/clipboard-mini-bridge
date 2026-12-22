@@ -728,6 +728,7 @@ public partial class MainWindow : Window
                 _ => 0
             };
             ApplyTheme();
+            LocalizationService.SetLanguageMode(_settings.LanguageMode);
             LocalizationService.ApplyToWindow(this);
         }
         finally
@@ -934,7 +935,7 @@ public partial class MainWindow : Window
         var dialog = new Microsoft.Win32.OpenFileDialog
         {
             Title = LocalizationService.T("Выбрать резервную копию"),
-            Filter = "Резервная копия Clipboard Mini Bridge (*.zip)|*.zip",
+            Filter = LocalizationService.T("Резервная копия Clipboard Mini Bridge (*.zip)|*.zip"),
             CheckFileExists = true,
             Multiselect = false
         };
@@ -977,10 +978,10 @@ public partial class MainWindow : Window
             RefreshHistory();
             SaveApplicationSettings();
 
-            var restoreMessage = $"Данные восстановлены. Предыдущая версия сохранена отдельно:\n{safetyBackup}";
+            var restoreMessage = LocalizationService.T("Данные восстановлены. Предыдущая версия сохранена отдельно:\n") + safetyBackup;
             if (startupWarning is not null)
             {
-                restoreMessage += $"\n\nНе удалось восстановить параметр автозапуска Windows: {startupWarning}";
+                restoreMessage += $"\n\n{LocalizationService.T("Не удалось восстановить параметр автозапуска Windows: ")}{startupWarning}";
             }
 
             MessageBox.Show(
@@ -1134,9 +1135,9 @@ public partial class MainWindow : Window
     private void UpdateTopmostButton()
     {
         TopmostButton.Opacity = Topmost ? 1.0 : 0.58;
-        TopmostButton.ToolTip = Topmost
+        TopmostButton.ToolTip = LocalizationService.T(Topmost
             ? "Открепить от остальных окон"
-            : "Закрепить поверх остальных окон";
+            : "Закрепить поверх остальных окон");
     }
 
     private void WindowModeButton_Click(object sender, RoutedEventArgs e)

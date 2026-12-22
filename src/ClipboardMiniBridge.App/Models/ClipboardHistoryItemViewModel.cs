@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Media;
+using ClipboardMiniBridge.Services;
 
 namespace ClipboardMiniBridge.Models;
 
@@ -10,8 +11,9 @@ internal sealed class ClipboardHistoryItemViewModel
     public Guid Id => Entry.Id;
 
     public string SourceLabel =>
-        string.IsNullOrWhiteSpace(Entry.SourceDeviceName)
-            ? "Этот компьютер"
+        string.IsNullOrWhiteSpace(Entry.SourceDeviceName) ||
+        Entry.SourceDeviceName is "Этот компьютер" or "This computer" or "Цей комп’ютер"
+            ? LocalizationService.T("Этот компьютер")
             : Entry.SourceDeviceName;
 
     public string TimeLabel => Entry.CreatedAtUtc.ToLocalTime().ToString("HH:mm");
@@ -34,7 +36,7 @@ internal sealed class ClipboardHistoryItemViewModel
     public Visibility MissingImageVisibility =>
         IsImage && PreviewImage is null ? Visibility.Visible : Visibility.Collapsed;
 
-    public string PinButtonText => Entry.IsPinned ? "★ Закреплено" : "☆ Закрепить";
+    public string PinButtonText => LocalizationService.T(Entry.IsPinned ? "★ Закреплено" : "☆ Закрепить");
 
     public ClipboardHistoryItemViewModel(ClipboardHistoryEntry entry, ImageSource? previewImage)
     {

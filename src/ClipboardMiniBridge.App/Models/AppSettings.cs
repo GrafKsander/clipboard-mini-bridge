@@ -22,6 +22,9 @@ public sealed class AppSettings
     // Supported values: System, Light, Dark.
     public string ThemeMode { get; set; } = "System";
 
+    // Supported values: System, ru, uk, en. System follows the Windows display language.
+    public string LanguageMode { get; set; } = "System";
+
     // Defaults are used until a paired device has its own settings entry.
     public DevicePluginSettings DefaultDeviceSettings { get; set; } = new();
 
@@ -61,6 +64,7 @@ public sealed class AppSettings
         }
 
         ThemeMode = ThemeMode is "Light" or "Dark" ? ThemeMode : "System";
+        LanguageMode = LanguageMode is "ru" or "uk" or "en" ? LanguageMode : "System";
 
         DefaultDeviceSettings ??= new DevicePluginSettings();
         DefaultDeviceSettings.Normalize();

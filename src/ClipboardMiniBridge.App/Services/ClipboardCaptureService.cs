@@ -333,18 +333,33 @@ internal sealed class ClipboardCaptureService : IDisposable
         // WPF/OLE can lose custom IDataObject formats after delayed bitmap rendering.
         // Store the same origin token as a native HGLOBAL clipboard format as well.
         var nativeMarkerWritten = TryWriteNativeOwnWriteMarker(writeToken);
+        var sequenceAfterMarker = GetClipboardSequenceNumber();
+        var markerReadback = nativeMarkerWritten ? TryReadNativeOwnWriteMarker() : null;
+        var clipboardOwner = GetClipboardOwner();
+        _ = GetWindowThreadProcessId(clipboardOwner, out var ownerProcessId);
+        var clipboardOwnedByThisProcess = clipboardOwner != IntPtr.Zero &&
+            ownerProcessId == (uint)Environment.ProcessId;
+        var sequenceAfterVerification = GetClipboardSequenceNumber();
+        var nativeMarkerConfirmed = nativeMarkerWritten &&
+            string.Equals(markerReadback, writeToken, StringComparison.Ordinal) &&
+            clipboardOwnedByThisProcess;
+        var programmaticSequenceStable = sequenceAfterMarker == sequenceAfterVerification;
+
         ClearProgrammaticWrite();
         _lastObservedFingerprint = pixelFingerprint ?? pngFingerprint;
         _lastProgrammaticImagePixelFingerprint = pixelFingerprint;
         _lastProgrammaticImagePngFingerprint = pngFingerprint;
         _lastProgrammaticFingerprint = pixelFingerprint ?? pngFingerprint;
         _lastProgrammaticImageWriteToken = writeToken;
-        var programmaticSequence = GetClipboardSequenceNumber();
-        _lastProgrammaticSequenceNumber = programmaticSequence == 0 ? null : programmaticSequence;
+        _lastProgrammaticSequenceNumber = nativeMarkerConfirmed && programmaticSequenceStable &&
+            sequenceAfterVerification != 0
+                ? sequenceAfterVerification
+                : null;
         _currentImagePng = png;
         DiscoveryDiagnosticLog.Record(
-            $"Programmatic image clipboard write completed: nativeMarker={nativeMarkerWritten}, " +
-            $"sequence={_lastProgrammaticSequenceNumber}.");
+            $"Programmatic image clipboard write completed: nativeMarkerWritten={nativeMarkerWritten}, " +
+            $"nativeMarkerConfirmed={nativeMarkerConfirmed}, sequenceStable={programmaticSequenceStable}, " +
+            $"ownerIsThisProcess={clipboardOwnedByThisProcess}, sequence={_lastProgrammaticSequenceNumber}.");
         _currentText = null;
         _currentTextTimestampUnixMs = 0;
         _currentTextIsSensitive = false;
@@ -746,6 +761,12 @@ internal sealed class ClipboardCaptureService : IDisposable
 
     [DllImport("user32.dll")]
     private static extern uint GetClipboardSequenceNumber();
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetClipboardOwner();
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint processId);
 
     [DllImport("user32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]

@@ -186,7 +186,12 @@ internal static class LocalizationService
         if (ReverseEn.TryGetValue(key, out var enKey)) key = enKey;
         else if (ReverseUk.TryGetValue(key, out var ukKey)) key = ukKey;
         if (Texts.TryGetValue(key, out var translated))
-            return CurrentLanguage switch { "ru" => key, "uk" => translated.Uk, _ => translated.En };
+            return CurrentLanguage switch
+            {
+                "ru" => key,
+                "uk" => string.IsNullOrWhiteSpace(translated.Uk) ? translated.En : translated.Uk,
+                _ => translated.En
+            };
 
         foreach (var entry in Texts.OrderByDescending(x => x.Key.Length))
         {
@@ -205,7 +210,7 @@ internal static class LocalizationService
                 var translatedPrefix = CurrentLanguage switch
                 {
                     "ru" => candidate.Source,
-                    "uk" => entry.Value.Uk,
+                    "uk" => string.IsNullOrWhiteSpace(entry.Value.Uk) ? entry.Value.En : entry.Value.Uk,
                     _ => entry.Value.En
                 };
                 return translatedPrefix + value[candidate.Prefix.Length..];

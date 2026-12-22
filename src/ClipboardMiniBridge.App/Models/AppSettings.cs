@@ -82,8 +82,6 @@ public sealed class DevicePluginSettings
     // KDE Connect PC defaults to allowing password-manager-marked content.
     public bool SendPasswords { get; set; } = true;
 
-    public bool ImageSendPasswords { get; set; } = true;
-
     public bool ImagePluginEnabled { get; set; } = true;
 
     public bool ImageAutoShareEnabled { get; set; } = true;

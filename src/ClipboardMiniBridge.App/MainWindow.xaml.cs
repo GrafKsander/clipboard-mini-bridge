@@ -159,7 +159,7 @@ public partial class MainWindow : Window
         {
             try
             {
-                _historyStore?.AddText(captured.Text, LocalizationService.T("Этот компьютер"), isSensitive: captured.IsSensitive);
+                _historyStore?.AddText(captured.Text, "Этот компьютер", isSensitive: captured.IsSensitive);
             }
             catch (Exception exception) when (
                 exception is IOException or InvalidDataException or UnauthorizedAccessException)
@@ -174,7 +174,7 @@ public partial class MainWindow : Window
             try
             {
                 using var stream = new MemoryStream(imageBytes, writable: false);
-                _historyStore?.AddImage(stream, "image/png", LocalizationService.T("Этот компьютер"));
+                _historyStore?.AddImage(stream, "image/png", "Этот компьютер");
             }
             catch (Exception exception) when (
                 exception is IOException or InvalidDataException or UnauthorizedAccessException)

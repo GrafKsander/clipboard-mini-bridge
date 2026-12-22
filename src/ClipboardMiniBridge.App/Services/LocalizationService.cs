@@ -248,7 +248,7 @@ internal static class LocalizationService
                 for (var i = 0; i < VisualTreeHelper.GetChildrenCount(node); i++)
                     Visit(VisualTreeHelper.GetChild(node, i));
             }
-            catch (InvalidOperationException)
+            catch (Exception exception) when (exception is InvalidOperationException or ArgumentException)
             {
                 // Logical-only WPF elements do not expose visual children.
             }

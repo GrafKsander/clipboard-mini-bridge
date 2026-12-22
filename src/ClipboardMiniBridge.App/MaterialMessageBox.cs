@@ -186,7 +186,7 @@ internal static class MaterialMessageBox
             "BorderBrush" => "#374151",
             "BodyTextBrush" => "#E5E7EB",
             "ChipSurfaceBrush" => "#374151",
-            "AccentStrongBrush" => "#60A5FA",
+            "AccentStrongBrush" => "#2563EB",
             _ => fallback
         } : fallback;
         return new SolidColorBrush((Color)ColorConverter.ConvertFromString(color));
@@ -197,7 +197,7 @@ internal static class MaterialMessageBox
         try
         {
             using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(
-                @"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize");
+                @"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
             return key?.GetValue("AppsUseLightTheme") is int value && value == 0;
         }
         catch

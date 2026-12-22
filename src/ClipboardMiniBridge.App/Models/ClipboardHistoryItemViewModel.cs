@@ -11,7 +11,8 @@ internal sealed class ClipboardHistoryItemViewModel
     public Guid Id => Entry.Id;
 
     public string SourceLabel =>
-        string.IsNullOrWhiteSpace(Entry.SourceDeviceName)
+        string.IsNullOrWhiteSpace(Entry.SourceDeviceName) ||
+        Entry.SourceDeviceName is "Этот компьютер" or "This computer" or "Цей комп’ютер"
             ? LocalizationService.T("Этот компьютер")
             : Entry.SourceDeviceName;
 

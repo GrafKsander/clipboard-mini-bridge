@@ -42,12 +42,10 @@ internal sealed class ClipboardHistoryStore
     private List<ClipboardHistoryEntry> _entries;
     private bool _metadataContainsInvalidEntries;
     private int _maximumUnpinnedEntries;
-    private int _retentionDays;
 
-    public ClipboardHistoryStore(int maximumUnpinnedEntries = 100, int retentionDays = 30)
+    public ClipboardHistoryStore(int maximumUnpinnedEntries = 100)
     {
-        _maximumUnpinnedEntries = Math.Clamp(maximumUnpinnedEntries, 5, 100);
-        _retentionDays = Math.Max(0, retentionDays);
+        _maximumUnpinnedEntries = NormalizeMaximumUnpinnedEntries(maximumUnpinnedEntries);
         _historyDirectory = Path.Combine(SettingsStore.DataDirectory, "history");
         _imageDirectory = Path.Combine(_historyDirectory, "images");
         _metadataPath = Path.Combine(_historyDirectory, "items.json");
@@ -66,15 +64,17 @@ internal sealed class ClipboardHistoryStore
         PruneEntries();
     }
 
-    public void ConfigureRetention(int maximumUnpinnedEntries, int retentionDays)
+    public void ConfigureMaximumEntries(int maximumUnpinnedEntries)
     {
         lock (_gate)
         {
-            _maximumUnpinnedEntries = Math.Clamp(maximumUnpinnedEntries, 5, 100);
-            _retentionDays = Math.Max(0, retentionDays);
+            _maximumUnpinnedEntries = NormalizeMaximumUnpinnedEntries(maximumUnpinnedEntries);
             PruneEntries();
         }
     }
+
+    private static int NormalizeMaximumUnpinnedEntries(int value) =>
+        value is 25 or 50 or 100 or 500 or 1000 ? value : 100;
 
     public IReadOnlyList<ClipboardHistoryEntry> GetAll()
     {
@@ -334,28 +334,14 @@ internal sealed class ClipboardHistoryStore
         // deliberately avoids rewriting a file when any record was invalid.
         if (_metadataContainsInvalidEntries) return;
 
-        var unpinned = _entries.Where(entry => !entry.IsPinned).ToList();
-        var removed = new List<ClipboardHistoryEntry>();
-
-        if (_retentionDays > 0)
-        {
-            var cutoff = DateTimeOffset.UtcNow.AddDays(-_retentionDays);
-            removed.AddRange(unpinned.Where(entry => entry.CreatedAtUtc < cutoff));
-        }
-
-        var expiredIds = removed.Select(entry => entry.Id).ToHashSet();
-        var remaining = unpinned
-            .Where(entry => !expiredIds.Contains(entry.Id))
+        var unpinned = _entries
+            .Where(entry => !entry.IsPinned)
             .OrderByDescending(entry => entry.CreatedAtUtc)
             .ToList();
 
-        if (remaining.Count > _maximumUnpinnedEntries)
-        {
-            removed.AddRange(remaining.Skip(_maximumUnpinnedEntries));
-        }
+        if (unpinned.Count <= _maximumUnpinnedEntries) return;
 
-        if (removed.Count == 0) return;
-
+        var removed = unpinned.Skip(_maximumUnpinnedEntries).ToList();
         var removedIds = removed.Select(entry => entry.Id).ToHashSet();
         var previousEntries = _entries;
         _entries = _entries.Where(entry => !removedIds.Contains(entry.Id)).ToList();

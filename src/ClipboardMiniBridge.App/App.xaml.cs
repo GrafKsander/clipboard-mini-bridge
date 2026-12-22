@@ -12,6 +12,8 @@ public partial class App : Application
 {
     private Forms.NotifyIcon? _trayIcon;
     private Icon? _trayAppIcon;
+    private Forms.ToolStripMenuItem? _trayOpenItem;
+    private Forms.ToolStripMenuItem? _trayExitItem;
 
     internal Services.DeviceIdentity? DeviceIdentity { get; private set; }
 
@@ -22,11 +24,20 @@ public partial class App : Application
 
         try
         {
+            Services.LocalizationService.SetLanguageMode(Services.SettingsStore.Load().LanguageMode);
+        }
+        catch
+        {
+            Services.LocalizationService.SetLanguageMode("System");
+        }
+
+        try
+        {
             DeviceIdentity = Services.DeviceIdentityStore.LoadOrCreate();
         }
         catch (Exception exception)
         {
-            System.Windows.MessageBox.Show(
+            MaterialMessageBox.Show(
                 $"Не удалось загрузить постоянную идентичность устройства. Приложение остановлено, чтобы не создавать новый ID и не нарушить существующие сопряжения.\\n\\n{exception.Message}",
                 "Clipboard Mini Bridge — ошибка идентичности",
                 System.Windows.MessageBoxButton.OK,
@@ -86,9 +97,15 @@ public partial class App : Application
     private void InitializeTrayIcon()
     {
         var menu = new Forms.ContextMenuStrip();
-        menu.Items.Add("Открыть буфер обмена", null, (_, _) => ShowMainWindow());
+        _trayOpenItem = new Forms.ToolStripMenuItem();
+        _trayOpenItem.Click += (_, _) => ShowMainWindow();
+        _trayExitItem = new Forms.ToolStripMenuItem();
+        _trayExitItem.Click += (_, _) => ExitApplication();
+        menu.Items.Add(_trayOpenItem);
         menu.Items.Add(new Forms.ToolStripSeparator());
-        menu.Items.Add("Выход", null, (_, _) => ExitApplication());
+        menu.Items.Add(_trayExitItem);
+        RefreshTrayLanguage();
+        Services.LocalizationService.LanguageChanged += (_, _) => RefreshTrayLanguage();
 
         _trayIcon = new Forms.NotifyIcon
         {
@@ -104,6 +121,13 @@ public partial class App : Application
                 ShowMainWindow();
             }
         };
+    }
+
+    internal void RefreshTrayLanguage()
+    {
+        if (_trayOpenItem is not null) _trayOpenItem.Text = Services.LocalizationService.T("Открыть буфер обмена");
+        if (_trayExitItem is not null) _trayExitItem.Text = Services.LocalizationService.T("Выход");
+        if (_trayIcon is not null) _trayIcon.Text = "Clipboard Mini Bridge";
     }
 
     private Icon LoadApplicationIcon()

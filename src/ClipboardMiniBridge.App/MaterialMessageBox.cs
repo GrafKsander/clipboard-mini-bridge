@@ -1,0 +1,170 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Media.Effects;
+using ClipboardMiniBridge.Services;
+
+namespace ClipboardMiniBridge;
+
+internal static class MaterialMessageBox
+{
+    public static MessageBoxResult Show(string text, string title, MessageBoxButton buttons, MessageBoxImage icon) =>
+        ShowCore(null, text, title, buttons, DefaultResult(buttons));
+
+    public static MessageBoxResult Show(Window owner, string text, string title, MessageBoxButton buttons, MessageBoxImage icon) =>
+        ShowCore(owner, text, title, buttons, DefaultResult(buttons));
+
+    public static MessageBoxResult Show(Window owner, string text, string title, MessageBoxButton buttons, MessageBoxImage icon, MessageBoxResult defaultResult) =>
+        ShowCore(owner, text, title, buttons, defaultResult);
+
+    public static (bool Confirmed, bool IncludePinned) ShowClearHistory(Window owner)
+    {
+        var dialog = CreateWindow(owner, LocalizationService.T("Очистка истории"), 390);
+        var panel = new StackPanel { Margin = new Thickness(2), MaxWidth = 390 };
+        panel.Children.Add(new TextBlock
+        {
+            Text = LocalizationService.T("Очистить историю буфера обмена? Закреплённые записи по умолчанию останутся."),
+            TextWrapping = TextWrapping.Wrap,
+            FontSize = 13,
+            Foreground = GetBrush(owner, "BodyTextBrush", "#344054")
+        });
+
+        var includePinned = new CheckBox
+        {
+            Content = LocalizationService.T("Удалить также закреплённые записи"),
+            IsChecked = false,
+            FontSize = 12,
+            Foreground = GetBrush(owner, "BodyTextBrush", "#344054"),
+            Margin = new Thickness(0, 14, 0, 18),
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        panel.Children.Add(includePinned);
+
+        var buttons = CreateButtonPanel();
+        buttons.Children.Add(CreateButton(owner, "Отмена", false, () => dialog.DialogResult = false, isCancel: true));
+        buttons.Children.Add(CreateButton(owner, "Очистить", true, () => dialog.DialogResult = true, isDefault: true));
+        panel.Children.Add(buttons);
+        dialog.Content = CreateSurface(owner, panel);
+        var confirmed = dialog.ShowDialog() == true;
+        return (confirmed, confirmed && includePinned.IsChecked == true);
+    }
+
+    private static MessageBoxResult ShowCore(Window? owner, string message, string title, MessageBoxButton buttons, MessageBoxResult defaultResult)
+    {
+        var dialog = CreateWindow(owner, LocalizationService.T(title), 430);
+        var panel = new StackPanel { Margin = new Thickness(2), MaxWidth = 390 };
+        panel.Children.Add(new TextBlock
+        {
+            Text = LocalizationService.T(message),
+            TextWrapping = TextWrapping.Wrap,
+            FontSize = 13,
+            Foreground = GetBrush(owner, "BodyTextBrush", "#344054")
+        });
+
+        var clickedResult = MessageBoxResult.None;
+        var buttonPanel = CreateButtonPanel();
+        foreach (var option in GetButtons(buttons))
+        {
+            buttonPanel.Children.Add(CreateButton(
+                owner,
+                option.Label,
+                option.Primary,
+                () => { clickedResult = option.Result; dialog.DialogResult = true; },
+                isCancel: option.Result == MessageBoxResult.Cancel,
+                isDefault: option.Result == defaultResult));
+        }
+        panel.Children.Add(buttonPanel);
+        dialog.Content = CreateSurface(owner, panel);
+        dialog.ShowDialog();
+        return clickedResult == MessageBoxResult.None ? defaultResult : clickedResult;
+    }
+
+    private static Window CreateWindow(Window? owner, string title, double width) => new()
+    {
+        Title = title,
+        Width = width,
+        SizeToContent = SizeToContent.Height,
+        MinHeight = 130,
+        MaxHeight = 620,
+        ResizeMode = ResizeMode.NoResize,
+        WindowStyle = WindowStyle.None,
+        AllowsTransparency = true,
+        Background = Brushes.Transparent,
+        WindowStartupLocation = owner is null ? WindowStartupLocation.CenterScreen : WindowStartupLocation.CenterOwner,
+        Owner = owner,
+        ShowInTaskbar = false
+    };
+
+    private static Border CreateSurface(Window? owner, UIElement content) => new()
+    {
+        Background = GetBrush(owner, "SurfaceBrush", "#FFFFFF"),
+        BorderBrush = GetBrush(owner, "BorderBrush", "#E6EAF0"),
+        BorderThickness = new Thickness(1),
+        CornerRadius = new CornerRadius(16),
+        Padding = new Thickness(20),
+        Child = content,
+        Effect = new DropShadowEffect { BlurRadius = 24, ShadowDepth = 5, Opacity = 0.18 }
+    };
+
+    private static StackPanel CreateButtonPanel() => new()
+    {
+        Orientation = Orientation.Horizontal,
+        HorizontalAlignment = HorizontalAlignment.Right,
+        Margin = new Thickness(0, 20, 0, 0)
+    };
+
+    private static Button CreateButton(Window? owner, string russianLabel, bool primary, Action click, bool isCancel = false, bool isDefault = false)
+    {
+        var button = new Button
+        {
+            Content = LocalizationService.T(russianLabel),
+            MinWidth = 84,
+            Margin = new Thickness(8, 0, 0, 0),
+            Padding = new Thickness(12, 8, 12, 8),
+            Background = primary
+                ? GetBrush(owner, "AccentStrongBrush", "#2563EB")
+                : GetBrush(owner, "ChipSurfaceBrush", "#F2F4F7"),
+            Foreground = primary ? Brushes.White : GetBrush(owner, "BodyTextBrush", "#344054"),
+            BorderThickness = new Thickness(0),
+            IsCancel = isCancel,
+            IsDefault = isDefault,
+            Cursor = System.Windows.Input.Cursors.Hand
+        };
+
+        var root = new FrameworkElementFactory(typeof(Border));
+        root.SetBinding(Border.BackgroundProperty, new System.Windows.TemplateBindingExtension(Control.BackgroundProperty));
+        root.SetValue(Border.CornerRadiusProperty, new CornerRadius(9));
+        root.SetValue(Border.PaddingProperty, new Thickness(12, 8, 12, 8));
+        var presenter = new FrameworkElementFactory(typeof(ContentPresenter));
+        presenter.SetValue(ContentPresenter.HorizontalAlignmentProperty, HorizontalAlignment.Center);
+        presenter.SetValue(ContentPresenter.VerticalAlignmentProperty, VerticalAlignment.Center);
+        root.AppendChild(presenter);
+        button.Template = new ControlTemplate(typeof(Button)) { VisualTree = root };
+        button.Click += (_, _) => click();
+        return button;
+    }
+
+    private static IEnumerable<(string Label, MessageBoxResult Result, bool Primary)> GetButtons(MessageBoxButton buttons) =>
+        buttons switch
+        {
+            MessageBoxButton.OK => new[] { ("ОК", MessageBoxResult.OK, true) },
+            MessageBoxButton.OKCancel => new[] { ("Отмена", MessageBoxResult.Cancel, false), ("ОК", MessageBoxResult.OK, true) },
+            MessageBoxButton.YesNo => new[] { ("Нет", MessageBoxResult.No, false), ("Да", MessageBoxResult.Yes, true) },
+            MessageBoxButton.YesNoCancel => new[] { ("Отмена", MessageBoxResult.Cancel, false), ("Нет", MessageBoxResult.No, false), ("Да", MessageBoxResult.Yes, true) },
+            _ => new[] { ("ОК", MessageBoxResult.OK, true) }
+        };
+
+    private static MessageBoxResult DefaultResult(MessageBoxButton buttons) =>
+        buttons switch
+        {
+            MessageBoxButton.YesNo or MessageBoxButton.YesNoCancel => MessageBoxResult.No,
+            MessageBoxButton.OKCancel => MessageBoxResult.Cancel,
+            _ => MessageBoxResult.OK
+        };
+
+    private static Brush GetBrush(Window? owner, string key, string fallback)
+    {
+        if (owner?.TryFindResource(key) is Brush brush) return brush;
+        return new SolidColorBrush((Color)ColorConverter.ConvertFromString(fallback));
+    }
+}

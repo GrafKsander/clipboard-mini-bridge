@@ -10,7 +10,7 @@ using Brush = System.Windows.Media.Brush;
 using Brushes = System.Windows.Media.Brushes;
 using Color = System.Windows.Media.Color;
 using ColorConverter = System.Windows.Media.ColorConverter;
-using MessageBox = System.Windows.MessageBox;
+using MessageBox = ClipboardMiniBridge.MaterialMessageBox;
 using System.Windows.Media.Imaging;
 using ClipboardMiniBridge.Models;
 using ClipboardMiniBridge.Services;
@@ -47,6 +47,8 @@ public partial class MainWindow : Window
         ConnectedDevicesItemsControl.ItemsSource = _connectedDevices;
         SavedDevicesItemsControl.ItemsSource = _savedDevices;
         LoadWindowSettings();
+        LocalizationService.SetLanguageMode(_settings.LanguageMode);
+        LocalizationService.ApplyToWindow(this);
         InitializeSettingsControls();
 
         try
@@ -157,7 +159,7 @@ public partial class MainWindow : Window
         {
             try
             {
-                _historyStore?.AddText(captured.Text, "Этот компьютер", isSensitive: captured.IsSensitive);
+                _historyStore?.AddText(captured.Text, LocalizationService.T("Этот компьютер"), isSensitive: captured.IsSensitive);
             }
             catch (Exception exception) when (
                 exception is IOException or InvalidDataException or UnauthorizedAccessException)
@@ -172,7 +174,7 @@ public partial class MainWindow : Window
             try
             {
                 using var stream = new MemoryStream(imageBytes, writable: false);
-                _historyStore?.AddImage(stream, "image/png", "Этот компьютер");
+                _historyStore?.AddImage(stream, "image/png", LocalizationService.T("Этот компьютер"));
             }
             catch (Exception exception) when (
                 exception is IOException or InvalidDataException or UnauthorizedAccessException)
@@ -420,15 +422,15 @@ public partial class MainWindow : Window
 
         if (allEntries.Count == 0)
         {
-            EmptyHistoryTitle.Text = "История пока пуста";
+            EmptyHistoryTitle.Text = LocalizationService.T("История пока пуста");
             EmptyHistoryDescription.Text =
-                "Здесь будут появляться скопированные тексты и изображения. История хранится локально на этом компьютере.";
+                LocalizationService.T("Здесь будут появляться скопированные тексты и изображения. История хранится локально на этом компьютере.");
         }
         else
         {
-            EmptyHistoryTitle.Text = "Нет записей по выбранным условиям";
+            EmptyHistoryTitle.Text = LocalizationService.T("Нет записей по выбранным условиям");
             EmptyHistoryDescription.Text =
-                "Попробуйте переключить вкладку или фильтр, чтобы увидеть другие записи.";
+                LocalizationService.T("Попробуйте переключить вкладку или фильтр, чтобы увидеть другие записи.");
         }
     }
 
@@ -489,73 +491,8 @@ public partial class MainWindow : Window
         }
     }
 
-    private (bool Confirmed, bool IncludePinned) ShowClearHistoryDialog()
-    {
-        var includePinnedCheckBox = new System.Windows.Controls.CheckBox
-        {
-            Content = "Удалить также закреплённые записи",
-            IsChecked = false,
-            FontSize = 12,
-            Foreground = (Brush)FindResource("BodyTextBrush"),
-            Margin = new Thickness(0, 14, 0, 18),
-            VerticalAlignment = VerticalAlignment.Center
-        };
-
-        var dialog = new Window
-        {
-            Title = "Очистка истории",
-            Width = 350,
-            SizeToContent = SizeToContent.Height,
-            ResizeMode = ResizeMode.NoResize,
-            WindowStartupLocation = WindowStartupLocation.CenterOwner,
-            Owner = this,
-            ShowInTaskbar = false,
-            Background = (Brush)FindResource("SurfaceBrush"),
-            Content = null
-        };
-
-        var content = new System.Windows.Controls.StackPanel
-        {
-            Margin = new Thickness(20)
-        };
-        content.Children.Add(new System.Windows.Controls.TextBlock
-        {
-            Text = "Очистить историю буфера обмена? Закреплённые записи по умолчанию останутся.",
-            TextWrapping = TextWrapping.Wrap,
-            FontSize = 13,
-            Foreground = (Brush)FindResource("BodyTextBrush")
-        });
-        content.Children.Add(includePinnedCheckBox);
-
-        var buttons = new System.Windows.Controls.StackPanel
-        {
-            Orientation = System.Windows.Controls.Orientation.Horizontal,
-            HorizontalAlignment = System.Windows.HorizontalAlignment.Right
-        };
-        var cancelButton = new System.Windows.Controls.Button
-        {
-            Content = "Отмена",
-            MinWidth = 82,
-            Padding = new Thickness(12, 7, 12, 7),
-            Margin = new Thickness(0, 0, 8, 0),
-            IsCancel = true
-        };
-        var clearButton = new System.Windows.Controls.Button
-        {
-            Content = "Очистить",
-            MinWidth = 82,
-            Padding = new Thickness(12, 7, 12, 7),
-            IsDefault = true
-        };
-        clearButton.Click += (_, _) => dialog.DialogResult = true;
-        buttons.Children.Add(cancelButton);
-        buttons.Children.Add(clearButton);
-        content.Children.Add(buttons);
-        dialog.Content = content;
-
-        var confirmed = dialog.ShowDialog() == true;
-        return (confirmed, includePinnedCheckBox.IsChecked == true);
-    }
+    private (bool Confirmed, bool IncludePinned) ShowClearHistoryDialog() =>
+        MaterialMessageBox.ShowClearHistory(this);
 
     private void HistoryCard_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
     {
@@ -783,7 +720,15 @@ public partial class MainWindow : Window
                 "Dark" => 2,
                 _ => 0
             };
+            LanguageComboBox.SelectedIndex = _settings.LanguageMode switch
+            {
+                "ru" => 1,
+                "uk" => 2,
+                "en" => 3,
+                _ => 0
+            };
             ApplyTheme();
+            LocalizationService.ApplyToWindow(this);
         }
         finally
         {
@@ -842,6 +787,24 @@ public partial class MainWindow : Window
             _ => "System"
         };
         ApplyTheme();
+        SaveApplicationSettings();
+    }
+
+    private void LanguageComboBox_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+    {
+        if (_isInitializingSettings || LanguageComboBox.SelectedIndex < 0) return;
+
+        _settings.LanguageMode = LanguageComboBox.SelectedIndex switch
+        {
+            1 => "ru",
+            2 => "uk",
+            3 => "en",
+            _ => "System"
+        };
+
+        LocalizationService.SetLanguageMode(_settings.LanguageMode);
+        LocalizationService.ApplyToWindow(this);
+        (System.Windows.Application.Current as App)?.RefreshTrayLanguage();
         SaveApplicationSettings();
     }
 
@@ -934,8 +897,8 @@ public partial class MainWindow : Window
     {
         var dialog = new Microsoft.Win32.SaveFileDialog
         {
-            Title = "Создать резервную копию",
-            Filter = "Резервная копия Clipboard Mini Bridge (*.zip)|*.zip",
+            Title = LocalizationService.T("Создать резервную копию"),
+            Filter = LocalizationService.T("Резервная копия Clipboard Mini Bridge (*.zip)|*.zip"),
             DefaultExt = ".zip",
             AddExtension = true,
             FileName = $"clipboard-mini-bridge-backup-{DateTime.Now:yyyyMMdd-HHmmss}.zip"
@@ -970,7 +933,7 @@ public partial class MainWindow : Window
     {
         var dialog = new Microsoft.Win32.OpenFileDialog
         {
-            Title = "Выбрать резервную копию",
+            Title = LocalizationService.T("Выбрать резервную копию"),
             Filter = "Резервная копия Clipboard Mini Bridge (*.zip)|*.zip",
             CheckFileExists = true,
             Multiselect = false
@@ -1051,8 +1014,8 @@ public partial class MainWindow : Window
 
         var dialog = new Microsoft.Win32.SaveFileDialog
         {
-            Title = "Сохранить журнал сетевого обнаружения",
-            Filter = "Текстовый журнал (*.log;*.txt)|*.log;*.txt",
+            Title = LocalizationService.T("Сохранить журнал сетевого обнаружения"),
+            Filter = LocalizationService.T("Текстовый журнал (*.log;*.txt)|*.log;*.txt"),
             DefaultExt = ".log",
             AddExtension = true,
             FileName = $"clipboard-mini-bridge-discovery-{DateTime.Now:yyyyMMdd-HHmmss}.log"
@@ -1234,7 +1197,7 @@ public partial class MainWindow : Window
 
             MinimizeButton.Visibility = Visibility.Visible;
             WindowModeButton.Content = "⤡";
-            WindowModeButton.ToolTip = "Вернуться в компактное окно";
+            WindowModeButton.ToolTip = LocalizationService.T("Вернуться в компактное окно");
         }
         else
         {
@@ -1279,7 +1242,7 @@ public partial class MainWindow : Window
 
             MinimizeButton.Visibility = Visibility.Collapsed;
             WindowModeButton.Content = "⤢";
-            WindowModeButton.ToolTip = "Открыть обычное окно";
+            WindowModeButton.ToolTip = LocalizationService.T("Открыть обычное окно");
         }
 
         Left = Math.Max(area.Left, Math.Min(centerX - Width / 2, area.Right - Width));
@@ -1412,10 +1375,10 @@ public partial class MainWindow : Window
 
             var answer = MessageBox.Show(
                 this,
-                $"Устройство «{device.Name}» запрашивает сопряжение.\n\n" +
+                $"{LocalizationService.T("Устройство «")}{device.Name}» {LocalizationService.T("запрашивает сопряжение.")}\n\n" +
                 $"Проверочный код: {verificationCode}\n\n" +
-                "Сравните код с тем, который отображается на другом устройстве. " +
-                "Если вы доверяете этому устройству и коды совпадают, нажмите «Да».",
+                LocalizationService.T("Сравните код с тем, который отображается на другом устройстве. ") +
+                LocalizationService.T("Если вы доверяете этому устройству и коды совпадают, нажмите «Да»."),
                 "Запрос сопряжения KDE Connect",
                 MessageBoxButton.YesNo,
                 MessageBoxImage.Question);
@@ -1497,9 +1460,9 @@ public partial class MainWindow : Window
 
         MessageBox.Show(
             this,
-            $"Проверочный код: {code}\n\n" +
-            "Сравните его с кодом на Android-устройстве и подтвердите запрос там. " +
-            "Не подтверждайте сопряжение, если коды не совпадают.",
+            $"{LocalizationService.T("Проверочный код: ")}{code}\n\n" +
+            LocalizationService.T("Сравните его с кодом на Android-устройстве и подтвердите запрос там. ") +
+            LocalizationService.T("Не подтверждайте сопряжение, если коды не совпадают."),
             "Сопряжение KDE Connect",
             MessageBoxButton.OK,
             MessageBoxImage.Information);
@@ -1711,7 +1674,7 @@ public partial class MainWindow : Window
 
         var answer = MessageBox.Show(
             this,
-            $"Отозвать доверие устройства «{record.Name}»? Для повторного обмена данными потребуется сопрячь его заново. Его настройки буфера обмена будут сохранены.",
+            LocalizationService.T("Отозвать доверие устройства «") + record.Name + LocalizationService.T("»? Для повторного обмена данными потребуется сопрячь его заново. Его настройки буфера обмена будут сохранены."),
             "Отзыв доверия",
             MessageBoxButton.YesNo,
             MessageBoxImage.Warning,

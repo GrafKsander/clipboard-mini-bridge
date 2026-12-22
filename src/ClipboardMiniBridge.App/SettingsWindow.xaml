@@ -204,18 +204,6 @@
                                                Foreground="#344054"
                                                VerticalAlignment="Center" />
                                 </DockPanel>
-                                <DockPanel LastChildFill="True" Margin="0,0,0,14">
-                                    <CheckBox x:Name="ImageSendPasswordsCheckBox"
-                                              DockPanel.Dock="Right"
-                                              Style="{StaticResource SwitchCheckBoxStyle}"
-                                              VerticalAlignment="Center"
-                                              Margin="12,0,0,0" />
-                                    <TextBlock Text="Разрешить отправку изображений с пометкой менеджера паролей"
-                                               TextWrapping="Wrap"
-                                               FontSize="13"
-                                               Foreground="#344054"
-                                               VerticalAlignment="Center" />
-                                </DockPanel>
                                 <TextBlock Text="Максимальный размер исходящего изображения"
                                            FontSize="13"
                                            Foreground="#344054"

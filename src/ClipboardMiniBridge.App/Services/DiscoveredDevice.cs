@@ -10,9 +10,11 @@ internal sealed record DiscoveredDevice(
     byte[] CertificateDer,
     bool IsPaired = false)
 {
-    public string Details => $"{GetDeviceTypeLabel(DeviceType)} · {Address}";
+    public string Details => $"{LocalizationService.T(GetDeviceTypeLabel(DeviceType))} · {Address}";
 
-    public string Status => IsPaired ? "Сопряжено" : "Обнаружено · не сопряжено";
+    public string Status => IsPaired
+        ? LocalizationService.T("Сопряжено")
+        : LocalizationService.T("Обнаружено · не сопряжено");
 
     private static string GetDeviceTypeLabel(string deviceType) => deviceType switch
     {

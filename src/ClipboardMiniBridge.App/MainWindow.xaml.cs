@@ -804,6 +804,7 @@ public partial class MainWindow : Window
         _settings.ClipboardHistoryLimit = new[] { 25, 50, 100, 500, 1000 }[HistoryLimitComboBox.SelectedIndex];
         _historyStore?.ConfigureMaximumEntries(_settings.ClipboardHistoryLimit);
         SaveApplicationSettings();
+        RefreshHistoryLimitComboBox();
         RefreshHistory();
     }
 
@@ -867,16 +868,25 @@ public partial class MainWindow : Window
                 _ => 0
             };
 
-            SetLocalizedComboItems(
-                HistoryLimitComboBox,
-                "25 записей", "50 записей", "100 записей", "500 записей", "1000 записей");
-            HistoryLimitComboBox.SelectedIndex = Array.IndexOf(
-                new[] { 25, 50, 100, 500, 1000 }, _settings.ClipboardHistoryLimit);
-            if (HistoryLimitComboBox.SelectedIndex < 0) HistoryLimitComboBox.SelectedIndex = 2;
+            RefreshHistoryLimitComboBox();
         }
         finally
         {
             _isInitializingSettings = wasInitializing;
+        }
+    }
+
+    private void RefreshHistoryLimitComboBox()
+    {
+        SetLocalizedComboItems(
+            HistoryLimitComboBox,
+            "25 записей", "50 записей", "100 записей", "500 записей", "1000 записей");
+
+        HistoryLimitComboBox.SelectedIndex = Array.IndexOf(
+            new[] { 25, 50, 100, 500, 1000 }, _settings.ClipboardHistoryLimit);
+        if (HistoryLimitComboBox.SelectedIndex < 0)
+        {
+            HistoryLimitComboBox.SelectedIndex = 2;
         }
     }
 

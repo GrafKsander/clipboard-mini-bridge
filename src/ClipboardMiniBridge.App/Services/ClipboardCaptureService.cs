@@ -344,6 +344,7 @@ internal sealed class ClipboardCaptureService : IDisposable
             string.Equals(markerReadback, writeToken, StringComparison.Ordinal) &&
             clipboardOwnedByThisProcess;
         var programmaticSequenceStable = sequenceAfterMarker == sequenceAfterVerification;
+        var programmaticSequenceCorrelated = clipboardOwnedByThisProcess && programmaticSequenceStable;
 
         ClearProgrammaticWrite();
         _lastObservedFingerprint = pixelFingerprint ?? pngFingerprint;
@@ -351,14 +352,14 @@ internal sealed class ClipboardCaptureService : IDisposable
         _lastProgrammaticImagePngFingerprint = pngFingerprint;
         _lastProgrammaticFingerprint = pixelFingerprint ?? pngFingerprint;
         _lastProgrammaticImageWriteToken = writeToken;
-        _lastProgrammaticSequenceNumber = nativeMarkerConfirmed && programmaticSequenceStable &&
-            sequenceAfterVerification != 0
-                ? sequenceAfterVerification
-                : null;
+        _lastProgrammaticSequenceNumber = programmaticSequenceCorrelated && sequenceAfterVerification != 0
+            ? sequenceAfterVerification
+            : null;
         _currentImagePng = png;
         DiscoveryDiagnosticLog.Record(
             $"Programmatic image clipboard write completed: nativeMarkerWritten={nativeMarkerWritten}, " +
             $"nativeMarkerConfirmed={nativeMarkerConfirmed}, sequenceStable={programmaticSequenceStable}, " +
+            $"sequenceCorrelated={programmaticSequenceCorrelated}, " +
             $"ownerIsThisProcess={clipboardOwnedByThisProcess}, sequence={_lastProgrammaticSequenceNumber}.");
         _currentText = null;
         _currentTextTimestampUnixMs = 0;

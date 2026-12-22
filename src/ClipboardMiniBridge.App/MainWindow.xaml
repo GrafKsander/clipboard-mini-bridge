@@ -760,17 +760,17 @@
                                           Tag="TextAutoShareEnabled" Checked="DevicePluginSetting_Changed"
                                           Unchecked="DevicePluginSetting_Changed" Margin="0,0,0,12"
                                           HorizontalAlignment="Stretch">
-                                    <local:MarqueeTextBlock Text="Автоматически отправлять изменения с этого компьютера"
-                                                            Foreground="{DynamicResource BodyTextBrush}" FontSize="12"
-                                                            HorizontalAlignment="Stretch" MaxWidth="280"/>
+                                    <TextBlock Text="Автоматически отправлять изменения с этого компьютера"
+                                               Foreground="{DynamicResource BodyTextBrush}" FontSize="12"
+                                               TextWrapping="Wrap" HorizontalAlignment="Stretch" MaxWidth="280"/>
                                 </CheckBox>
                                 <CheckBox x:Name="SendPasswordsCheckBox" Style="{StaticResource MaterialOptionCheckBox}"
                                           Tag="SendPasswords" Checked="DevicePluginSetting_Changed"
                                           Unchecked="DevicePluginSetting_Changed" Margin="0,0,0,4"
                                           HorizontalAlignment="Stretch">
-                                    <local:MarqueeTextBlock Text="Разрешить отправку содержимого с пометкой менеджера паролей"
-                                                            Foreground="{DynamicResource BodyTextBrush}" FontSize="12"
-                                                            HorizontalAlignment="Stretch" MaxWidth="280"/>
+                                    <TextBlock Text="Разрешить отправку содержимого с пометкой менеджера паролей"
+                                               Foreground="{DynamicResource BodyTextBrush}" FontSize="12"
+                                               TextWrapping="Wrap" HorizontalAlignment="Stretch" MaxWidth="280"/>
                                 </CheckBox>
                             </StackPanel>
                             </Expander>
@@ -797,9 +797,17 @@
                                           Tag="ImageAutoShareEnabled"
                                           Checked="DevicePluginSetting_Changed" Unchecked="DevicePluginSetting_Changed"
                                           Margin="0,0,0,12" HorizontalAlignment="Stretch">
-                                    <local:MarqueeTextBlock Text="Автоматически отправлять изменения с этого компьютера"
-                                                            Foreground="{DynamicResource BodyTextBrush}" FontSize="12"
-                                                            HorizontalAlignment="Stretch" MaxWidth="280"/>
+                                    <TextBlock Text="Автоматически отправлять изменения с этого компьютера"
+                                               Foreground="{DynamicResource BodyTextBrush}" FontSize="12"
+                                               TextWrapping="Wrap" HorizontalAlignment="Stretch" MaxWidth="280"/>
+                                </CheckBox>
+                                <CheckBox x:Name="ImageSendPasswordsCheckBox" Style="{StaticResource MaterialOptionCheckBox}"
+                                          Tag="ImageSendPasswords" Checked="DevicePluginSetting_Changed"
+                                          Unchecked="DevicePluginSetting_Changed" Margin="0,0,0,12"
+                                          HorizontalAlignment="Stretch">
+                                    <TextBlock Text="Разрешить отправку изображений с пометкой менеджера паролей"
+                                               Foreground="{DynamicResource BodyTextBrush}" FontSize="12"
+                                               TextWrapping="Wrap" HorizontalAlignment="Stretch" MaxWidth="280"/>
                                 </CheckBox>
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                     <TextBlock Text="Максимальный размер исходящего изображения" FontSize="11"

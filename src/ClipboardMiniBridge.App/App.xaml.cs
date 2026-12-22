@@ -35,14 +35,52 @@ public partial class App : Application
             return;
         }
 
+        var startHidden = e.Args.Any(argument =>
+            string.Equals(argument, Services.AutoStartService.StartupArgument, StringComparison.OrdinalIgnoreCase));
+
+        try
+        {
+            Services.AutoStartService.MigrateExistingEntry();
+        }
+        catch (Exception exception)
+        {
+            Services.DiscoveryDiagnosticLog.Record(
+                $"Could not migrate the Windows startup entry: {exception.Message}");
+        }
+
         MainWindow = new ClipboardMiniBridge.MainWindow();
         var iconPath = Path.Combine(AppContext.BaseDirectory, "Assets", "ClipboardMiniBridge.ico");
         if (File.Exists(iconPath))
         {
             MainWindow.Icon = new System.Windows.Media.Imaging.BitmapImage(new Uri(iconPath));
         }
-        MainWindow.Show();
+
         InitializeTrayIcon();
+
+        if (startHidden)
+        {
+            // Initialize the HWND and Loaded-based background services without flashing a window.
+            MainWindow.Opacity = 0;
+            MainWindow.ShowInTaskbar = false;
+            MainWindow.ShowActivated = false;
+            MainWindow.Show();
+            MainWindow.Dispatcher.BeginInvoke(
+                System.Windows.Threading.DispatcherPriority.ApplicationIdle,
+                new Action(() =>
+                {
+                    if (MainWindow.IsVisible)
+                    {
+                        MainWindow.Hide();
+                    }
+
+                    MainWindow.Opacity = 1;
+                    MainWindow.ShowInTaskbar = true;
+                }));
+        }
+        else
+        {
+            MainWindow.Show();
+        }
     }
 
     private void InitializeTrayIcon()
@@ -59,7 +97,13 @@ public partial class App : Application
             ContextMenuStrip = menu,
             Visible = true
         };
-        _trayIcon.DoubleClick += (_, _) => ShowMainWindow();
+        _trayIcon.MouseClick += (_, eventArgs) =>
+        {
+            if (eventArgs.Button == Forms.MouseButtons.Left)
+            {
+                ShowMainWindow();
+            }
+        };
     }
 
     private Icon LoadApplicationIcon()
@@ -81,6 +125,8 @@ public partial class App : Application
             return;
         }
 
+        MainWindow.Opacity = 1;
+        MainWindow.ShowInTaskbar = true;
         MainWindow.Show();
         if (MainWindow.WindowState == WindowState.Minimized)
         {

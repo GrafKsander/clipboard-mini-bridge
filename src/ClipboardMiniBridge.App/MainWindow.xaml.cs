@@ -878,15 +878,27 @@ public partial class MainWindow : Window
 
     private void RefreshHistoryLimitComboBox()
     {
-        SetLocalizedComboItems(
-            HistoryLimitComboBox,
-            "25 записей", "50 записей", "100 записей", "500 записей", "1000 записей");
-
-        HistoryLimitComboBox.SelectedIndex = Array.IndexOf(
-            new[] { 25, 50, 100, 500, 1000 }, _settings.ClipboardHistoryLimit);
-        if (HistoryLimitComboBox.SelectedIndex < 0)
+        // Rebuilding the items changes SelectedIndex and raises SelectionChanged.
+        // Suppress the handler while restoring the value to avoid re-entering
+        // this method recursively.
+        var wasInitializing = _isInitializingSettings;
+        _isInitializingSettings = true;
+        try
         {
-            HistoryLimitComboBox.SelectedIndex = 2;
+            SetLocalizedComboItems(
+                HistoryLimitComboBox,
+                "25 записей", "50 записей", "100 записей", "500 записей", "1000 записей");
+
+            HistoryLimitComboBox.SelectedIndex = Array.IndexOf(
+                new[] { 25, 50, 100, 500, 1000 }, _settings.ClipboardHistoryLimit);
+            if (HistoryLimitComboBox.SelectedIndex < 0)
+            {
+                HistoryLimitComboBox.SelectedIndex = 2;
+            }
+        }
+        finally
+        {
+            _isInitializingSettings = wasInitializing;
         }
     }
 

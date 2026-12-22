@@ -7,7 +7,7 @@ Clipboard Mini Bridge is designed to coexist with KDE Connect for Windows: use t
 ## Compatibility
 
 - **Text clipboard:** uses the standard KDE Connect text clipboard protocol and is intended to work with the standard KDE Connect Android client as well as compatible forks.
-- **Image clipboard:** uses a separate extension implemented by a custom Android fork. Image synchronization does **not** work with the standard KDE Connect client on Android or with the standard KDE Connect desktop client on Windows.
+- **Image clipboard:** uses a separate extension implemented by our [KDE Connect Android Shizuku fork](https://github.com/GrafKsander/kdeconnect-shizuku-fork). Install that Android fork to use image clipboard synchronization with this app. The extension is not supported by the standard KDE Connect Android or Windows desktop clients.
 - Android users enable or disable their clipboard plugins manually. This application does not change Android plugin settings remotely.
 - Clipboard Mini Bridge is not a replacement for the full KDE Connect desktop application.
 

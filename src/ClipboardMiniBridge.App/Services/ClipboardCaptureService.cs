@@ -382,6 +382,7 @@ internal sealed class ClipboardCaptureService : IDisposable
         ownWriteMarker ??= clipboardData?.GetDataPresent(OwnWriteClipboardFormat, autoConvert: false) == true
             ? clipboardData.GetData(OwnWriteClipboardFormat, autoConvert: false) as string
             : null;
+        var isSensitive = IsClipboardContentSensitive();
 
         if (Clipboard.ContainsImage())
         {
@@ -414,6 +415,7 @@ internal sealed class ClipboardCaptureService : IDisposable
                     pixelFingerprint ?? pngFingerprint,
                     null,
                     png,
+                    IsSensitive: isSensitive,
                     TimestampUnixMs: DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
                     ImageWidth: bitmap.PixelWidth,
                     ImageHeight: bitmap.PixelHeight,
@@ -432,7 +434,7 @@ internal sealed class ClipboardCaptureService : IDisposable
                     CreateTextFingerprint(text),
                     text,
                     null,
-                    IsClipboardContentSensitive(),
+                    isSensitive,
                     DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
             }
         }

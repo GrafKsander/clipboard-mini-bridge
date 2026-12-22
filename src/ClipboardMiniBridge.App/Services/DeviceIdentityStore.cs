@@ -117,7 +117,7 @@ internal static class DeviceIdentityStore
         // Import into the current user's temporary key store instead. The key
         // remains available to Schannel while this certificate is alive, and
         // .NET removes the temporary key when the certificate is disposed.
-        return new X509Certificate2(
+        return X509CertificateLoader.LoadPkcs12(
             pfxBytes,
             (string?)null,
             X509KeyStorageFlags.UserKeySet | X509KeyStorageFlags.Exportable);

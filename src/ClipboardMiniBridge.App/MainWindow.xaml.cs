@@ -66,6 +66,7 @@ public partial class MainWindow : Window
         }
 
         Loaded += MainWindow_Loaded;
+        Deactivated += MainWindow_Deactivated;
         Closed += MainWindow_Closed;
         Microsoft.Win32.SystemEvents.UserPreferenceChanged += SystemEvents_UserPreferenceChanged;
 
@@ -1108,6 +1109,45 @@ public partial class MainWindow : Window
             DragMove();
         }
     }
+
+    private void MainWindow_Deactivated(object? sender, EventArgs e)
+    {
+        // Only compact mode behaves like a dismissible palette. Checking the
+        // physical mouse button distinguishes an outside click from Alt+Tab.
+        if (Width >= 700 || !IsVisible || !IsLeftMouseButtonDown())
+        {
+            return;
+        }
+
+        Dispatcher.BeginInvoke(
+            System.Windows.Threading.DispatcherPriority.Background,
+            new Action(() =>
+            {
+                if (!IsVisible || Width >= 700 || OwnedWindows.Count > 0)
+                {
+                    return;
+                }
+
+                var cursor = System.Windows.Forms.Cursor.Position;
+                var topLeft = PointToScreen(new Point(0, 0));
+                var bottomRight = PointToScreen(new Point(ActualWidth, ActualHeight));
+                var cursorInsideWindow =
+                    cursor.X >= topLeft.X && cursor.X <= bottomRight.X &&
+                    cursor.Y >= topLeft.Y && cursor.Y <= bottomRight.Y;
+
+                if (!cursorInsideWindow)
+                {
+                    SaveWindowSettings();
+                    Hide();
+                }
+            }));
+    }
+
+    private static bool IsLeftMouseButtonDown() =>
+        (GetAsyncKeyState(0x01) & 0x8000) != 0;
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern short GetAsyncKeyState(int virtualKey);
 
     private void HideButton_Click(object sender, RoutedEventArgs e)
     {

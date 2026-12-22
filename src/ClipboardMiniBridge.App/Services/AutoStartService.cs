@@ -11,7 +11,7 @@ internal static class AutoStartService
 
     public static bool IsEnabled()
     {
-        using var key = Registry.CurrentUser.OpenSubKey(RunKeyPath, writable: true);
+        using var key = Registry.CurrentUser.OpenSubKey(RunKeyPath, writable: false);
         var configuredPath = key?.GetValue(ApplicationValueName) as string;
         if (string.IsNullOrWhiteSpace(configuredPath))
         {
@@ -19,21 +19,11 @@ internal static class AutoStartService
         }
 
         var executablePath = Environment.ProcessPath;
-        var isEnabled = executablePath is not null &&
+        return executablePath is not null &&
             string.Equals(
                 NormalizeCommandPath(configuredPath),
                 Path.GetFullPath(executablePath),
                 StringComparison.OrdinalIgnoreCase);
-
-        if (isEnabled && key is not null &&
-            !configuredPath.Contains(StartupArgument, StringComparison.OrdinalIgnoreCase))
-        {
-            key.SetValue(
-                ApplicationValueName,
-                $"\"{Path.GetFullPath(executablePath!)}\" {StartupArgument}");
-        }
-
-        return isEnabled;
     }
 
     public static void MigrateExistingEntry()

@@ -5,6 +5,13 @@ using System.Windows.Media.Effects;
 using Panel = System.Windows.Controls.Panel;
 using Button = System.Windows.Controls.Button;
 using Brush = System.Windows.Media.Brush;
+using CheckBox = System.Windows.Controls.CheckBox;
+using Brushes = System.Windows.Media.Brushes;
+using Control = System.Windows.Controls.Control;
+using HorizontalAlignment = System.Windows.HorizontalAlignment;
+using Orientation = System.Windows.Controls.Orientation;
+using ColorConverter = System.Windows.Media.ColorConverter;
+using Color = System.Windows.Media.Color;
 using ClipboardMiniBridge.Services;
 
 namespace ClipboardMiniBridge;

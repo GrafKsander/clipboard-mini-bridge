@@ -181,22 +181,32 @@ internal static class LocalizationService
     {
         if (string.IsNullOrEmpty(value)) return value ?? string.Empty;
         var key = value;
-        if (CurrentLanguage == "en" && ReverseEn.TryGetValue(key, out var enKey)) key = enKey;
-        if (CurrentLanguage == "uk" && ReverseUk.TryGetValue(key, out var ukKey)) key = ukKey;
+        if (ReverseEn.TryGetValue(key, out var enKey)) key = enKey;
+        else if (ReverseUk.TryGetValue(key, out var ukKey)) key = ukKey;
         if (Texts.TryGetValue(key, out var translated))
             return CurrentLanguage switch { "ru" => key, "uk" => translated.Uk, _ => translated.En };
 
         foreach (var entry in Texts.OrderByDescending(x => x.Key.Length))
         {
-            if (entry.Key.Length > 12 && value.StartsWith(entry.Key, StringComparison.Ordinal))
+            var candidates = new[]
             {
+                (Prefix: entry.Key, Source: entry.Key),
+                (Prefix: entry.Value.En, Source: entry.Key),
+                (Prefix: entry.Value.Uk, Source: entry.Key)
+            };
+            foreach (var candidate in candidates)
+            {
+                if (candidate.Prefix.Length <= 12 ||
+                    !value.StartsWith(candidate.Prefix, StringComparison.Ordinal))
+                    continue;
+
                 var translatedPrefix = CurrentLanguage switch
                 {
-                    "ru" => entry.Key,
+                    "ru" => candidate.Source,
                     "uk" => entry.Value.Uk,
                     _ => entry.Value.En
                 };
-                return translatedPrefix + value[entry.Key.Length..];
+                return translatedPrefix + value[candidate.Prefix.Length..];
             }
         }
 

@@ -112,6 +112,14 @@ internal static class MaterialMessageBox
             Cursor = System.Windows.Input.Cursors.Hand,
             IsCancel = true
         };
+        var closeRoot = new FrameworkElementFactory(typeof(Border));
+        closeRoot.SetBinding(Border.BackgroundProperty, new System.Windows.TemplateBindingExtension(Control.BackgroundProperty));
+        closeRoot.SetValue(Border.CornerRadiusProperty, new CornerRadius(8));
+        var closePresenter = new FrameworkElementFactory(typeof(ContentPresenter));
+        closePresenter.SetValue(ContentPresenter.HorizontalAlignmentProperty, HorizontalAlignment.Center);
+        closePresenter.SetValue(ContentPresenter.VerticalAlignmentProperty, VerticalAlignment.Center);
+        closeRoot.AppendChild(closePresenter);
+        close.Template = new ControlTemplate(typeof(Button)) { VisualTree = closeRoot };
         close.Click += (_, _) => dialog.DialogResult = false;
         DockPanel.SetDock(close, Dock.Right);
         header.Children.Add(close);
@@ -217,6 +225,7 @@ internal static class MaterialMessageBox
             "SurfaceBrush" => "#1F2937",
             "BorderBrush" => "#374151",
             "BodyTextBrush" => "#E5E7EB",
+            "PrimaryTextBrush" => "#F9FAFB",
             "ChipSurfaceBrush" => "#374151",
             "AccentStrongBrush" => "#2563EB",
             _ => fallback

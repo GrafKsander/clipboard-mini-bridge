@@ -644,15 +644,23 @@ internal sealed class DeviceDiscoveryService : IDisposable
         }
         finally
         {
-            payloadStream?.Dispose();
-            if (payloadStream is null)
+            try
             {
-                try { payloadProtocol?.Close(); }
-                catch (Exception closeError)
+                if (payloadStream is not null)
                 {
-                    DiscoveryDiagnosticLog.Record($"Incoming image TLS cleanup failed: {closeError.GetType().Name}: {closeError.Message}");
+                    payloadStream.Dispose();
+                }
+                else
+                {
+                    payloadProtocol?.Close();
                 }
             }
+            catch (Exception closeError)
+            {
+                DiscoveryDiagnosticLog.Record(
+                    $"Incoming image TLS cleanup failed: {closeError.GetType().Name}: {closeError.Message}");
+            }
+
             client?.Dispose();
         }
     }

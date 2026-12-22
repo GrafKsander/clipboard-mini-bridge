@@ -330,6 +330,10 @@ internal sealed class ClipboardHistoryStore
 
     private void PruneEntries()
     {
+        // Preserve rejected metadata records for manual recovery. The loader
+        // deliberately avoids rewriting a file when any record was invalid.
+        if (_metadataContainsInvalidEntries) return;
+
         var unpinned = _entries.Where(entry => !entry.IsPinned).ToList();
         var removed = new List<ClipboardHistoryEntry>();
 

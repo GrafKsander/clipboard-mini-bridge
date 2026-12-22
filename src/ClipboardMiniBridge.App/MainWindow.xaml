@@ -960,26 +960,6 @@
                                               BorderBrush="{DynamicResource BorderBrush}"
                                               SelectionChanged="HistoryLimitComboBox_SelectionChanged"/>
                                 </Grid>
-                                <Border Height="1" Background="{DynamicResource DividerBrush}" Margin="0,0,0,10"/>
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
-                                    <StackPanel MaxWidth="190">
-                                        <TextBlock Text="Срок хранения" FontSize="12"
-                                                   Foreground="{DynamicResource BodyTextBrush}"/>
-                                        <TextBlock Text="Срок хранения незакреплённых записей. Закреплённые сохраняются бессрочно."
-                                                   FontSize="10" Foreground="{DynamicResource MutedTextBrush}"
-                                                   TextWrapping="Wrap"/>
-                                    </StackPanel>
-                                    <ComboBox x:Name="HistoryRetentionComboBox" Grid.Column="1" Width="136" Height="30"
-                                              Style="{StaticResource MaterialComboBox}"
-                                              VerticalAlignment="Center" Background="{DynamicResource SurfaceBrush}"
-                                              Foreground="{DynamicResource BodyTextBrush}"
-                                              BorderBrush="{DynamicResource BorderBrush}"
-                                              SelectionChanged="HistoryRetentionComboBox_SelectionChanged"/>
-                                </Grid>
                             </StackPanel>
                         </Border>
 

@@ -25,6 +25,9 @@ public sealed class AppSettings
     // Supported values: System, ru, uk, en. System follows the Windows display language.
     public string LanguageMode { get; set; } = "System";
 
+    // Maximum number of unpinned local clipboard history entries.
+    public int ClipboardHistoryLimit { get; set; } = 100;
+
     // Defaults are used until a paired device has its own settings entry.
     public DevicePluginSettings DefaultDeviceSettings { get; set; } = new();
 
@@ -65,6 +68,12 @@ public sealed class AppSettings
 
         ThemeMode = ThemeMode is "Light" or "Dark" ? ThemeMode : "System";
         LanguageMode = LanguageMode is "ru" or "uk" or "en" ? LanguageMode : "System";
+        ClipboardHistoryLimit = ClipboardHistoryLimit switch
+        {
+            5 or 10 => 25,
+            25 or 50 or 100 or 500 or 1000 => ClipboardHistoryLimit,
+            _ => 100
+        };
 
         DefaultDeviceSettings ??= new DevicePluginSettings();
         DefaultDeviceSettings.Normalize();

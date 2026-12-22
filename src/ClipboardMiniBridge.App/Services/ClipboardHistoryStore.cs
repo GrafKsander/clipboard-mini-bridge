@@ -41,9 +41,11 @@ internal sealed class ClipboardHistoryStore
     private readonly string _metadataPath;
     private List<ClipboardHistoryEntry> _entries;
     private bool _metadataContainsInvalidEntries;
+    private int _maximumUnpinnedEntries;
 
-    public ClipboardHistoryStore()
+    public ClipboardHistoryStore(int maximumUnpinnedEntries = 100)
     {
+        _maximumUnpinnedEntries = NormalizeMaximumUnpinnedEntries(maximumUnpinnedEntries);
         _historyDirectory = Path.Combine(SettingsStore.DataDirectory, "history");
         _imageDirectory = Path.Combine(_historyDirectory, "images");
         _metadataPath = Path.Combine(_historyDirectory, "items.json");
@@ -58,12 +60,27 @@ internal sealed class ClipboardHistoryStore
         {
             CleanupOrphanedFiles();
         }
+
+        PruneEntries();
     }
+
+    public void ConfigureMaximumEntries(int maximumUnpinnedEntries)
+    {
+        lock (_gate)
+        {
+            _maximumUnpinnedEntries = NormalizeMaximumUnpinnedEntries(maximumUnpinnedEntries);
+            PruneEntries();
+        }
+    }
+
+    private static int NormalizeMaximumUnpinnedEntries(int value) =>
+        value is 25 or 50 or 100 or 500 or 1000 ? value : 100;
 
     public IReadOnlyList<ClipboardHistoryEntry> GetAll()
     {
         lock (_gate)
         {
+            PruneEntries();
             return _entries
                 .OrderByDescending(entry => entry.CreatedAtUtc)
                 .ToArray();
@@ -101,6 +118,8 @@ internal sealed class ClipboardHistoryStore
                 _entries.Remove(entry);
                 throw;
             }
+
+            PruneEntries();
         }
 
         return entry;
@@ -202,6 +221,7 @@ internal sealed class ClipboardHistoryStore
                     throw;
                 }
 
+                PruneEntries();
                 return entry;
             }
             catch
@@ -239,6 +259,7 @@ internal sealed class ClipboardHistoryStore
                 throw;
             }
 
+            PruneEntries();
             return true;
         }
     }
@@ -305,6 +326,39 @@ internal sealed class ClipboardHistoryStore
         }
 
         return Path.Combine(_imageDirectory, entry.ImageFileName);
+    }
+
+    private void PruneEntries()
+    {
+        // Preserve rejected metadata records for manual recovery. The loader
+        // deliberately avoids rewriting a file when any record was invalid.
+        if (_metadataContainsInvalidEntries) return;
+
+        var unpinned = _entries
+            .Where(entry => !entry.IsPinned)
+            .OrderByDescending(entry => entry.CreatedAtUtc)
+            .ToList();
+
+        if (unpinned.Count <= _maximumUnpinnedEntries) return;
+
+        var removed = unpinned.Skip(_maximumUnpinnedEntries).ToList();
+        var removedIds = removed.Select(entry => entry.Id).ToHashSet();
+        var previousEntries = _entries;
+        _entries = _entries.Where(entry => !removedIds.Contains(entry.Id)).ToList();
+        try
+        {
+            SaveEntries();
+        }
+        catch
+        {
+            _entries = previousEntries;
+            throw;
+        }
+
+        foreach (var entry in removed)
+        {
+            DeleteImageForEntry(entry);
+        }
     }
 
     private List<ClipboardHistoryEntry> LoadEntries()

@@ -53,7 +53,7 @@ public partial class MainWindow : Window
 
         try
         {
-            _historyStore = new ClipboardHistoryStore();
+            _historyStore = new ClipboardHistoryStore(_settings.ClipboardHistoryLimit);
             RefreshHistory();
             _clipboardCapture = new ClipboardCaptureService(this);
             _clipboardCapture.ClipboardChanged += OnClipboardChanged;
@@ -797,6 +797,17 @@ public partial class MainWindow : Window
         SaveApplicationSettings();
     }
 
+    private void HistoryLimitComboBox_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+    {
+        if (_isInitializingSettings || HistoryLimitComboBox.SelectedIndex < 0) return;
+
+        _settings.ClipboardHistoryLimit = new[] { 25, 50, 100, 500, 1000 }[HistoryLimitComboBox.SelectedIndex];
+        _historyStore?.ConfigureMaximumEntries(_settings.ClipboardHistoryLimit);
+        SaveApplicationSettings();
+        RefreshHistoryLimitComboBox();
+        RefreshHistory();
+    }
+
     private void LanguageComboBox_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
     {
         if (_isInitializingSettings || LanguageComboBox.SelectedIndex < 0) return;
@@ -856,6 +867,34 @@ public partial class MainWindow : Window
                 "en" => 3,
                 _ => 0
             };
+
+            RefreshHistoryLimitComboBox();
+        }
+        finally
+        {
+            _isInitializingSettings = wasInitializing;
+        }
+    }
+
+    private void RefreshHistoryLimitComboBox()
+    {
+        // Rebuilding the items changes SelectedIndex and raises SelectionChanged.
+        // Suppress the handler while restoring the value to avoid re-entering
+        // this method recursively.
+        var wasInitializing = _isInitializingSettings;
+        _isInitializingSettings = true;
+        try
+        {
+            SetLocalizedComboItems(
+                HistoryLimitComboBox,
+                "25 записей", "50 записей", "100 записей", "500 записей", "1000 записей");
+
+            HistoryLimitComboBox.SelectedIndex = Array.IndexOf(
+                new[] { 25, 50, 100, 500, 1000 }, _settings.ClipboardHistoryLimit);
+            if (HistoryLimitComboBox.SelectedIndex < 0)
+            {
+                HistoryLimitComboBox.SelectedIndex = 2;
+            }
         }
         finally
         {
@@ -1087,7 +1126,7 @@ public partial class MainWindow : Window
             Topmost = _settings.KeepOnTop;
             UpdateTopmostButton();
             InitializeSettingsControls();
-            _historyStore = new ClipboardHistoryStore();
+            _historyStore = new ClipboardHistoryStore(_settings.ClipboardHistoryLimit);
             RefreshHistory();
             SaveApplicationSettings();
 

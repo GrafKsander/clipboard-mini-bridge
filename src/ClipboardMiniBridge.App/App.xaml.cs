@@ -38,7 +38,7 @@ public partial class App : Application
         catch (Exception exception)
         {
             MaterialMessageBox.Show(
-                $"Не удалось загрузить постоянную идентичность устройства. Приложение остановлено, чтобы не создавать новый ID и не нарушить существующие сопряжения.\\n\\n{exception.Message}",
+                $"Не удалось загрузить постоянную идентичность устройства. Приложение остановлено, чтобы не создавать новый ID и не нарушить существующие сопряжения.\n\n{exception.Message}",
                 "Clipboard Mini Bridge — ошибка идентичности",
                 System.Windows.MessageBoxButton.OK,
                 System.Windows.MessageBoxImage.Error);

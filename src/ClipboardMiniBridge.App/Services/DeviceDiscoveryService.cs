@@ -724,7 +724,7 @@ internal sealed class DeviceDiscoveryService : IDisposable
             ServerCertificateValidated = true;
         }
 
-        private TlsCredentials CreateClientCredentials(CertificateRequest certificateRequest)
+        private TlsCredentials CreateClientCredentials(Org.BouncyCastle.Tls.CertificateRequest certificateRequest)
         {
             if (certificateRequest.CertificateTypes is not { } certificateTypes ||
                 !certificateTypes.Contains(ClientCertificateType.ecdsa_sign))
@@ -767,7 +767,7 @@ internal sealed class DeviceDiscoveryService : IDisposable
             public void NotifyServerCertificate(TlsServerCertificate serverCertificate) =>
                 owner.ValidateServerCertificate(serverCertificate);
 
-            public TlsCredentials GetClientCredentials(CertificateRequest certificateRequest) =>
+            public TlsCredentials GetClientCredentials(Org.BouncyCastle.Tls.CertificateRequest certificateRequest) =>
                 owner.CreateClientCredentials(certificateRequest);
         }
     }

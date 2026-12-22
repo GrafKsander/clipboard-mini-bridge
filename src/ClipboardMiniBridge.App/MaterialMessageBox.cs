@@ -21,6 +21,7 @@ internal static class MaterialMessageBox
     {
         var dialog = CreateWindow(owner, LocalizationService.T("Очистка истории"), 390);
         var panel = new StackPanel { Margin = new Thickness(2), MaxWidth = 390 };
+        AddHeader(dialog, panel, owner, "Очистка истории");
         panel.Children.Add(new TextBlock
         {
             Text = LocalizationService.T("Очистить историю буфера обмена? Закреплённые записи по умолчанию останутся."),
@@ -53,6 +54,7 @@ internal static class MaterialMessageBox
     {
         var dialog = CreateWindow(owner, LocalizationService.T(title), 430);
         var panel = new StackPanel { Margin = new Thickness(2), MaxWidth = 390 };
+        AddHeader(dialog, panel, owner, title);
         panel.Children.Add(new TextBlock
         {
             Text = LocalizationService.T(message),
@@ -94,6 +96,36 @@ internal static class MaterialMessageBox
         Owner = owner,
         ShowInTaskbar = false
     };
+
+    private static void AddHeader(Window dialog, Panel panel, Window? owner, string title)
+    {
+        var header = new DockPanel { LastChildFill = true, Margin = new Thickness(0, 0, 0, 14) };
+        var close = new Button
+        {
+            Content = "×",
+            Width = 28,
+            Height = 28,
+            FontSize = 18,
+            Background = GetBrush(owner, "ChipSurfaceBrush", "#F2F4F7"),
+            Foreground = GetBrush(owner, "BodyTextBrush", "#344054"),
+            BorderThickness = new Thickness(0),
+            Cursor = System.Windows.Input.Cursors.Hand,
+            IsCancel = true
+        };
+        close.Click += (_, _) => dialog.DialogResult = false;
+        DockPanel.SetDock(close, Dock.Right);
+        header.Children.Add(close);
+        header.Children.Add(new TextBlock
+        {
+            Text = LocalizationService.T(title),
+            FontSize = 15,
+            FontWeight = FontWeights.SemiBold,
+            Foreground = GetBrush(owner, "PrimaryTextBrush", "#172033"),
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(0, 0, 12, 0)
+        });
+        panel.Children.Add(header);
+    }
 
     private static Border CreateSurface(Window? owner, UIElement content) => new()
     {

@@ -2219,7 +2219,7 @@ internal sealed class DeviceDiscoveryService : IDisposable
         await stream.FlushAsync(cancellationToken);
     }
 
-    private void SetStatus(string message) => StatusChanged?.Invoke(message);
+    private void SetStatus(string message) => StatusChanged?.Invoke(LocalizationService.T(message));
 
     public void Dispose()
     {

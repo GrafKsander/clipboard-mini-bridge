@@ -879,14 +879,21 @@ public partial class MainWindow : Window
 
     private void RefreshDeviceLanguageBindings()
     {
-        for (var i = 0; i < _availableDevices.Count; i++)
+        // A Replace notification is not sufficient for every already-realized
+        // ItemsControl DataTemplate. Reset each collection so WPF recreates
+        // the device cards and reevaluates the computed Details property.
+        var availableDevices = _availableDevices.ToArray();
+        _availableDevices.Clear();
+        foreach (var device in availableDevices)
         {
-            _availableDevices[i] = _availableDevices[i] with { };
+            _availableDevices.Add(device with { });
         }
 
-        for (var i = 0; i < _connectedDevices.Count; i++)
+        var connectedDevices = _connectedDevices.ToArray();
+        _connectedDevices.Clear();
+        foreach (var device in connectedDevices)
         {
-            _connectedDevices[i] = _connectedDevices[i] with { };
+            _connectedDevices.Add(device with { });
         }
 
         if (_selectedDeviceId is not null)
@@ -898,6 +905,8 @@ public partial class MainWindow : Window
                 DeviceDetailsSubtitle.Text = selectedDevice.Details;
             }
         }
+
+        UpdateDevicesUi();
     }
 
     private void ScheduleLocalizationRefresh()

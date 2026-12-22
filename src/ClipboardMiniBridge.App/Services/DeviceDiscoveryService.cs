@@ -568,9 +568,7 @@ internal sealed class DeviceDiscoveryService : IDisposable
             // Android/Conscrypt server, even when supplied through an explicit
             // SslStreamCertificateContext. Use Bouncy Castle for this TLS-client
             // role while retaining the exact existing identity and certificate pin.
-            using var handshakeTimeout = CancellationTokenSource.CreateLinkedTokenSource(token);
-            handshakeTimeout.CancelAfter(TimeSpan.FromSeconds(10));
-            using var handshakeCancellation = handshakeTimeout.Token.Register(
+            using var transferCancellation = token.Register(
                 static state => ((TcpClient)state!).Dispose(),
                 client);
 
@@ -585,8 +583,16 @@ internal sealed class DeviceDiscoveryService : IDisposable
                 $"Starting incoming image TLS 1.2 client handshake with '{session.Device.Name}' " +
                 $"using Bouncy Castle; localCertificateSHA256={Convert.ToHexString(SHA256.HashData(_identity.Certificate.RawData))}.");
 
-            await Task.Run(() => protocol.Connect(tlsClient), CancellationToken.None);
-            handshakeTimeout.Token.ThrowIfCancellationRequested();
+            using (var handshakeTimeout = CancellationTokenSource.CreateLinkedTokenSource(token))
+            {
+                handshakeTimeout.CancelAfter(TimeSpan.FromSeconds(10));
+                using var handshakeCancellation = handshakeTimeout.Token.Register(
+                    static state => ((TcpClient)state!).Dispose(),
+                    client);
+
+                await Task.Run(() => protocol.Connect(tlsClient), CancellationToken.None);
+                handshakeTimeout.Token.ThrowIfCancellationRequested();
+            }
 
             if (!tlsClient.IsMutuallyAuthenticated)
             {

@@ -123,7 +123,11 @@ internal static class MaterialMessageBox
             IsCancel = true
         };
         var closeRoot = new FrameworkElementFactory(typeof(Border));
-        closeRoot.SetBinding(Border.BackgroundProperty, new System.Windows.TemplateBindingExtension(Control.BackgroundProperty));
+        closeRoot.SetBinding(Border.BackgroundProperty, new System.Windows.Data.Binding(nameof(Control.Background))
+        {
+            RelativeSource = new System.Windows.Data.RelativeSource(
+                System.Windows.Data.RelativeSourceMode.TemplatedParent)
+        });
         closeRoot.SetValue(Border.CornerRadiusProperty, new CornerRadius(8));
         var closePresenter = new FrameworkElementFactory(typeof(ContentPresenter));
         closePresenter.SetValue(ContentPresenter.HorizontalAlignmentProperty, HorizontalAlignment.Center);
@@ -182,7 +186,11 @@ internal static class MaterialMessageBox
         };
 
         var root = new FrameworkElementFactory(typeof(Border));
-        root.SetBinding(Border.BackgroundProperty, new System.Windows.TemplateBindingExtension(Control.BackgroundProperty));
+        root.SetBinding(Border.BackgroundProperty, new System.Windows.Data.Binding(nameof(Control.Background))
+        {
+            RelativeSource = new System.Windows.Data.RelativeSource(
+                System.Windows.Data.RelativeSourceMode.TemplatedParent)
+        });
         root.SetValue(Border.CornerRadiusProperty, new CornerRadius(9));
         root.SetValue(Border.PaddingProperty, new Thickness(12, 8, 12, 8));
         var presenter = new FrameworkElementFactory(typeof(ContentPresenter));

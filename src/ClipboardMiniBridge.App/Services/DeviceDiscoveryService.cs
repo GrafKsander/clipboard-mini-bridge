@@ -11,6 +11,10 @@ using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using ClipboardMiniBridge.Models;
+using Org.BouncyCastle.Security;
+using Org.BouncyCastle.Tls;
+using Org.BouncyCastle.Tls.Crypto;
+using Org.BouncyCastle.Tls.Crypto.Impl.BC;
 
 namespace ClipboardMiniBridge.Services;
 
@@ -538,7 +542,8 @@ internal sealed class DeviceDiscoveryService : IDisposable
     private async Task ReceiveClipboardImageAsync(PeerSession session, ClipboardImageHeader header)
     {
         TcpClient? client = null;
-        SslStream? payloadStream = null;
+        TlsClientProtocol? payloadProtocol = null;
+        Stream? payloadStream = null;
         using var transferTimeout = CancellationTokenSource.CreateLinkedTokenSource(_shutdown.Token);
         transferTimeout.CancelAfter(TimeSpan.FromMinutes(3));
         var token = transferTimeout.Token;
@@ -557,54 +562,43 @@ internal sealed class DeviceDiscoveryService : IDisposable
             client = new TcpClient(AddressFamily.InterNetwork) { NoDelay = true };
             await client.ConnectAsync(peerAddress, header.PayloadPort, token);
             DiscoveryDiagnosticLog.Record($"Incoming image TCP payload connection established to {peerAddress}:{header.PayloadPort}.");
-            payloadStream = new SslStream(
-                client.GetStream(),
-                leaveInnerStreamOpen: false,
-                (_, certificate, _, _) =>
-                {
-                    if (certificate is null) return false;
-                    try
-                    {
-                        var der = certificate.GetRawCertData();
-                        using var candidate = X509CertificateLoader.LoadCertificate(der);
-                        ValidatePeerCertificate(candidate, session.Device.DeviceId);
-                        return _trustedDevices.MatchesCertificate(session.Device.DeviceId, der);
-                    }
-                    catch (Exception validationError)
-                    {
-                        DiscoveryDiagnosticLog.Record($"Incoming image TLS certificate rejected for '{session.Device.Name}': {validationError.Message}");
-                        return false;
-                    }
-                });
+
+            // Android's payload listener requires mutual TLS. Schannel repeatedly
+            // failed to present this self-signed ECDSA device certificate to the
+            // Android/Conscrypt server, even when supplied through an explicit
+            // SslStreamCertificateContext. Use Bouncy Castle for this TLS-client
+            // role while retaining the exact existing identity and certificate pin.
+            using var handshakeTimeout = CancellationTokenSource.CreateLinkedTokenSource(token);
+            handshakeTimeout.CancelAfter(TimeSpan.FromSeconds(10));
+            using var handshakeCancellation = handshakeTimeout.Token.Register(
+                static state => ((TcpClient)state!).Dispose(),
+                client);
+
+            var tlsClient = new ClipboardImageTlsClient(
+                _identity.Certificate,
+                session.Device.DeviceId,
+                _trustedDevices);
+            var protocol = new TlsClientProtocol(client.GetStream());
+            payloadProtocol = protocol;
 
             DiscoveryDiagnosticLog.Record(
-                $"Starting incoming image TLS client handshake with '{session.Device.Name}'; " +
-                $"configuredClientCertificateSHA256={Convert.ToHexString(SHA256.HashData(_identity.Certificate.RawData))}.");
+                $"Starting incoming image TLS 1.2 client handshake with '{session.Device.Name}' " +
+                $"using Bouncy Castle; localCertificateSHA256={Convert.ToHexString(SHA256.HashData(_identity.Certificate.RawData))}.");
 
-            // Use the same Schannel certificate context as the working primary
-            // KDE Connect TLS client path. This supplies the persistent device
-            // certificate and its private-key handle directly to the payload handshake.
-            await payloadStream.AuthenticateAsClientAsync(
-                new SslClientAuthenticationOptions
-                {
-                    TargetHost = session.Device.DeviceId,
-                    ClientCertificateContext = _clientCertificateContext,
-                    EnabledSslProtocols = SslProtocols.Tls12,
-                    CertificateRevocationCheckMode = X509RevocationMode.NoCheck
-                },
-                token);
+            await Task.Run(() => protocol.Connect(tlsClient), CancellationToken.None);
+            handshakeTimeout.Token.ThrowIfCancellationRequested();
 
-            if (!payloadStream.IsMutuallyAuthenticated ||
-                payloadStream.RemoteCertificate is null)
+            if (!tlsClient.IsMutuallyAuthenticated)
             {
-                throw new AuthenticationException("Image payload TLS session is not mutually authenticated.");
+                throw new AuthenticationException(
+                    "Image payload TLS completed without both the paired Android certificate and the Mini Bridge client certificate.");
             }
 
-            var remoteDer = payloadStream.RemoteCertificate.Export(X509ContentType.Cert);
-            if (!_trustedDevices.MatchesCertificate(session.Device.DeviceId, remoteDer))
-            {
-                throw new AuthenticationException("Incoming image payload certificate does not match the paired Android device.");
-            }
+            payloadStream = protocol.Stream;
+            DiscoveryDiagnosticLog.Record(
+                $"Incoming image TLS established with '{session.Device.Name}': protocol=TLS1.2, " +
+                $"mutual=True, localCertificate=present, remoteCertificateSHA256={tlsClient.RemoteCertificateSha256}, " +
+                $"cipherSuite=0x{tlsClient.NegotiatedCipherSuite:X4}.");
 
             var imageBytes = new byte[checked((int)header.PayloadSize)];
             var offset = 0;
@@ -645,7 +639,122 @@ internal sealed class DeviceDiscoveryService : IDisposable
         finally
         {
             payloadStream?.Dispose();
+            if (payloadStream is null)
+            {
+                try { payloadProtocol?.Close(); }
+                catch (Exception closeError)
+                {
+                    DiscoveryDiagnosticLog.Record($"Incoming image TLS cleanup failed: {closeError.GetType().Name}: {closeError.Message}");
+                }
+            }
             client?.Dispose();
+        }
+    }
+
+    private sealed class ClipboardImageTlsClient : DefaultTlsClient
+    {
+        private readonly X509Certificate2 _localCertificate;
+        private readonly string _peerDeviceId;
+        private readonly TrustedDeviceStore _trustedDevices;
+
+        public ClipboardImageTlsClient(
+            X509Certificate2 localCertificate,
+            string peerDeviceId,
+            TrustedDeviceStore trustedDevices)
+            : base(new BcTlsCrypto())
+        {
+            _localCertificate = localCertificate;
+            _peerDeviceId = peerDeviceId;
+            _trustedDevices = trustedDevices;
+        }
+
+        public bool ServerCertificateValidated { get; private set; }
+        public bool ClientCertificatePresented { get; private set; }
+        public string RemoteCertificateSha256 { get; private set; } = "unavailable";
+        public int NegotiatedCipherSuite => m_context.SecurityParameters.CipherSuite;
+
+        public bool IsMutuallyAuthenticated =>
+            ServerCertificateValidated && ClientCertificatePresented;
+
+        protected override ProtocolVersion[] GetSupportedVersions() =>
+            new[] { ProtocolVersion.TLSv12 };
+
+        protected override int[] GetSupportedCipherSuites() =>
+            TlsUtilities.GetSupportedCipherSuites(Crypto, new[]
+            {
+                CipherSuite.TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384,
+                CipherSuite.TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256
+            });
+
+        public override TlsAuthentication GetAuthentication() => new PinnedAuthentication(this);
+
+        private void ValidateServerCertificate(TlsServerCertificate serverCertificate)
+        {
+            var certificateChain = serverCertificate.Certificate.GetCertificateList();
+            if (certificateChain.Length == 0)
+            {
+                throw new AuthenticationException("Android did not provide a TLS server certificate.");
+            }
+
+            var certificateDer = certificateChain[0].GetEncoded();
+            using var candidate = X509CertificateLoader.LoadCertificate(certificateDer);
+            ValidatePeerCertificate(candidate, _peerDeviceId);
+
+            if (!_trustedDevices.MatchesCertificate(_peerDeviceId, certificateDer))
+            {
+                throw new AuthenticationException(
+                    "Incoming image payload certificate does not match the paired Android device.");
+            }
+
+            RemoteCertificateSha256 = Convert.ToHexString(SHA256.HashData(certificateDer));
+            ServerCertificateValidated = true;
+        }
+
+        private TlsCredentials CreateClientCredentials(CertificateRequest certificateRequest)
+        {
+            if (certificateRequest.CertificateTypes is not { } certificateTypes ||
+                !certificateTypes.Contains(ClientCertificateType.ecdsa_sign))
+            {
+                throw new AuthenticationException(
+                    "Android's TLS CertificateRequest does not accept the Mini Bridge ECDSA client certificate.");
+            }
+
+            var supportedAlgorithms = certificateRequest.SupportedSignatureAlgorithms;
+            var signatureAlgorithm = supportedAlgorithms?.FirstOrDefault(candidate =>
+                candidate.Signature == SignatureAlgorithm.ecdsa &&
+                (candidate.Hash == Org.BouncyCastle.Tls.HashAlgorithm.sha256 ||
+                 candidate.Hash == Org.BouncyCastle.Tls.HashAlgorithm.sha384 ||
+                 candidate.Hash == Org.BouncyCastle.Tls.HashAlgorithm.sha512) &&
+                Crypto.HasSignatureAndHashAlgorithm(candidate));
+
+            if (signatureAlgorithm is null)
+            {
+                throw new AuthenticationException(
+                    "Android's TLS CertificateRequest contains no supported ECDSA signature algorithm.");
+            }
+
+            using var privateKey = _localCertificate.GetECDsaPrivateKey()
+                ?? throw new AuthenticationException("The Mini Bridge identity certificate has no ECDSA private key.");
+            var keyPair = DotNetUtilities.GetKeyPair(privateKey);
+            var tlsCertificate = Crypto.CreateCertificate(CertificateType.X509, _localCertificate.RawData);
+            var certificateChain = new Certificate(new[] { tlsCertificate });
+
+            ClientCertificatePresented = true;
+            return new BcDefaultTlsCredentialedSigner(
+                new TlsCryptoParameters(m_context),
+                (BcTlsCrypto)Crypto,
+                keyPair.Private,
+                certificateChain,
+                signatureAlgorithm);
+        }
+
+        private sealed class PinnedAuthentication(ClipboardImageTlsClient owner) : TlsAuthentication
+        {
+            public void NotifyServerCertificate(TlsServerCertificate serverCertificate) =>
+                owner.ValidateServerCertificate(serverCertificate);
+
+            public TlsCredentials GetClientCredentials(CertificateRequest certificateRequest) =>
+                owner.CreateClientCredentials(certificateRequest);
         }
     }
 

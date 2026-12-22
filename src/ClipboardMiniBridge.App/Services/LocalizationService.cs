@@ -10,7 +10,7 @@ internal static class LocalizationService
 {
     private static readonly Dictionary<string, (string En, string Uk)> Texts = new()
     {
-        ["Буфер обмена"] = ("Clipboard", "Буфер обміну"),
+        ["Буфер обмена"] = ("Clipboard contents", "Буфер обміну"),
         ["Свернуть окно"] = ("Minimize window", "Згорнути вікно"),
         ["Закрепить поверх остальных окон"] = ("Keep on top", "Закріпити поверх інших вікон"),
         ["Открыть обычное окно"] = ("Open expanded window", "Відкрити звичайне вікно"),
@@ -108,10 +108,13 @@ internal static class LocalizationService
         ["Вернуться в компактное окно"] = ("Return to compact window", "Повернутися до компактного вікна"),
         ["Устройство больше не подключено или уже сопряжено."] = ("The device is no longer connected or is already paired.", "Пристрій більше не підключено або його вже з’єднано."),
         ["Сопряжение"] = ("Pairing", "З’єднання"),
+        ["Сопряжение KDE Connect"] = ("KDE Connect pairing", "З’єднання KDE Connect"),
         ["Проверочный код: "] = ("Verification code: ", "Код перевірки: "),
         ["Сравните код с тем, который отображается на другом устройстве. "] = ("Compare the code with the one shown on the other device. ", "Порівняйте код із тим, що відображається на іншому пристрої. "),
         ["Если вы доверяете этому устройству и коды совпадают, нажмите «Да»."] = ("If you trust this device and the codes match, select “Yes”.", "Якщо ви довіряєте цьому пристрою й коди збігаються, натисніть «Так»."),
         ["Запрос сопряжения KDE Connect"] = ("KDE Connect pairing request", "Запит на з’єднання KDE Connect"),
+        ["Изображение превышает установленный лимит "] = ("Image exceeds the configured limit ", "Зображення перевищує встановлений ліміт "),
+        [" МиБ для этого устройства."] = (" MiB for this device.", " МіБ для цього пристрою."),
         ["Плагин изображений для этого устройства выключен. Включите его в настройках устройства."] = ("The image plugin is disabled for this device. Enable it in the device settings.", "Плагін зображень для цього пристрою вимкнено. Увімкніть його в налаштуваннях пристрою."),
         ["Не удалось отправить изображение. Устройство должно быть подключено и сопряжено."] = ("Could not send the image. The device must be connected and paired.", "Не вдалося надіслати зображення. Пристрій має бути підключений і з’єднаний."),
         ["Текстовый плагин для этого устройства выключен. Включите его в настройках устройства."] = ("The text plugin is disabled for this device. Enable it in the device settings.", "Текстовий плагін для цього пристрою вимкнено. Увімкніть його в налаштуваннях пристрою."),
@@ -125,6 +128,9 @@ internal static class LocalizationService
         ["Сравните его с кодом на Android-устройстве и подтвердите запрос там. "] = ("Compare it with the code on the Android device and confirm the request there. ", "Порівняйте його з кодом на пристрої Android і підтвердьте запит там. "),
         ["Не подтверждайте сопряжение, если коды не совпадают."] = ("Do not confirm pairing if the codes do not match.", "Не підтверджуйте з’єднання, якщо коди не збігаються."),
         ["Выход"] = ("Exit", "Вихід"),
+        ["ОК"] = ("OK", "Гаразд"),
+        ["Да"] = ("Yes", "Так"),
+        ["Нет"] = ("No", "Ні"),
         ["Открыть буфер обмена"] = ("Open clipboard", "Відкрити буфер обміну"),
         ["Этот компьютер"] = ("This computer", "Цей комп’ютер"),
         ["Не удалось изменить автозапуск Windows."] = ("Could not change Windows startup settings.", "Не вдалося змінити налаштування автозапуску Windows."),
@@ -220,8 +226,15 @@ internal static class LocalizationService
             if (node is FrameworkElement fe && fe.ToolTip is string tip)
                 fe.ToolTip = T(tip);
 
-            for (var i = 0; i < VisualTreeHelper.GetChildrenCount(node); i++)
-                Visit(VisualTreeHelper.GetChild(node, i));
+            try
+            {
+                for (var i = 0; i < VisualTreeHelper.GetChildrenCount(node); i++)
+                    Visit(VisualTreeHelper.GetChild(node, i));
+            }
+            catch (InvalidOperationException)
+            {
+                // Logical-only WPF elements do not expose visual children.
+            }
 
             foreach (var child in LogicalTreeHelper.GetChildren(node))
                 if (child is DependencyObject logicalChild)

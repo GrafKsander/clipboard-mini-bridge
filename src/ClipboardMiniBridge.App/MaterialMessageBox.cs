@@ -165,6 +165,44 @@ internal static class MaterialMessageBox
     private static Brush GetBrush(Window? owner, string key, string fallback)
     {
         if (owner?.TryFindResource(key) is Brush brush) return brush;
-        return new SolidColorBrush((Color)ColorConverter.ConvertFromString(fallback));
+
+        var dark = false;
+        if (owner is null)
+        {
+            try
+            {
+                var mode = SettingsStore.Load().ThemeMode;
+                dark = mode == "Dark" || (mode == "System" && IsWindowsDarkMode());
+            }
+            catch
+            {
+                dark = IsWindowsDarkMode();
+            }
+        }
+
+        var color = dark ? key switch
+        {
+            "SurfaceBrush" => "#1F2937",
+            "BorderBrush" => "#374151",
+            "BodyTextBrush" => "#E5E7EB",
+            "ChipSurfaceBrush" => "#374151",
+            "AccentStrongBrush" => "#60A5FA",
+            _ => fallback
+        } : fallback;
+        return new SolidColorBrush((Color)ColorConverter.ConvertFromString(color));
+    }
+
+    private static bool IsWindowsDarkMode()
+    {
+        try
+        {
+            using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(
+                @"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize");
+            return key?.GetValue("AppsUseLightTheme") is int value && value == 0;
+        }
+        catch
+        {
+            return false;
+        }
     }
 }

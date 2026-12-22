@@ -1497,7 +1497,7 @@ public partial class MainWindow : Window
             {
                 MessageBox.Show(
                     this,
-                    $"Изображение превышает установленный лимит {settings.MaxImageSizeMB} МиБ для этого устройства.",
+                    LocalizationService.T("Изображение превышает установленный лимит ") + settings.MaxImageSizeMB + LocalizationService.T(" МиБ для этого устройства."),
                     "Clipboard Mini Bridge",
                     MessageBoxButton.OK,
                     MessageBoxImage.Information);

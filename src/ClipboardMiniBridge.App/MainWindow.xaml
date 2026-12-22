@@ -799,15 +799,7 @@
                                           Margin="0,0,0,12" HorizontalAlignment="Stretch">
                                     <TextBlock Text="Автоматически отправлять изменения с этого компьютера"
                                                Foreground="{DynamicResource BodyTextBrush}" FontSize="12"
-                                               TextWrapping="Wrap" HorizontalAlignment="Stretch" MaxWidth="280"/>
-                                </CheckBox>
-                                <CheckBox x:Name="ImageSendPasswordsCheckBox" Style="{StaticResource MaterialOptionCheckBox}"
-                                          Tag="ImageSendPasswords" Checked="DevicePluginSetting_Changed"
-                                          Unchecked="DevicePluginSetting_Changed" Margin="0,0,0,12"
-                                          HorizontalAlignment="Stretch">
-                                    <TextBlock Text="Разрешить отправку изображений с пометкой менеджера паролей"
-                                               Foreground="{DynamicResource BodyTextBrush}" FontSize="12"
-                                               TextWrapping="Wrap" HorizontalAlignment="Stretch" MaxWidth="280"/>
+                                               TextWrapping="Wrap" HorizontalAlignment="Stretch" MaxWidth="250"/>
                                 </CheckBox>
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                     <TextBlock Text="Максимальный размер исходящего изображения" FontSize="11"

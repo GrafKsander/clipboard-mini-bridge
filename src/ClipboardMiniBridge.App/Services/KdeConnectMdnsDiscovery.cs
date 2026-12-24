@@ -58,7 +58,6 @@ internal sealed class KdeConnectMdnsDiscovery : IDisposable
             _serviceDiscovery = discovery;
             _profile = CreateProfile();
             discovery.Advertise(_profile);
-            discovery.Announce(_profile);
 
             NetworkChange.NetworkAddressChanged += OnNetworkAddressChanged;
             NetworkChange.NetworkAvailabilityChanged += OnNetworkAvailabilityChanged;
@@ -72,6 +71,10 @@ internal sealed class KdeConnectMdnsDiscovery : IDisposable
             QueryServices();
             _ = QueryLoopAsync(_shutdown.Token);
         }
+
+        // ServiceDiscovery.Announce sends two responses one second apart
+        // synchronously; keep that delay off the WPF startup thread.
+        _ = Task.Run(AnnounceCurrentProfile);
 
         DiscoveryDiagnosticLog.Record(
             $"mDNS started: service={ServiceType}.local, instance={_deviceId}, TCP port={_tcpPort}.");

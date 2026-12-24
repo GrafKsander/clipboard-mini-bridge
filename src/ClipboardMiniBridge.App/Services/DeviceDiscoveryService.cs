@@ -62,6 +62,7 @@ internal sealed class DeviceDiscoveryService : IDisposable
 
     private TcpListener? _listener;
     private UdpClient? _udpListener;
+    private KdeConnectMdnsDiscovery? _mdnsDiscovery;
     private Task? _acceptTask;
     private Task? _udpReceiveTask;
     private Task? _broadcastTask;
@@ -856,7 +857,7 @@ internal sealed class DeviceDiscoveryService : IDisposable
 
             _started = true;
             DiscoveryDiagnosticLog.Record($"Discovery started. DeviceName='{_deviceName}', DeviceId='{_identity.DeviceId}', TCP listener=0.0.0.0:{_tcpPort}, UDP discovery port={UdpPort}, UDP receive={(_udpListener is null ? "unavailable" : "active")}.");
-            SetStatus($"Поиск активен · UDP {UdpPort} · TCP {_tcpPort}");
+            SetStatus($"Поиск активен · mDNS + UDP {UdpPort} · TCP {_tcpPort}");
             _acceptTask = AcceptLoopAsync(_shutdown.Token);
             if (_udpListener is not null)
             {
@@ -864,6 +865,22 @@ internal sealed class DeviceDiscoveryService : IDisposable
             }
             _broadcastTask = BroadcastLoopAsync(_shutdown.Token);
             _reconnectTask = ReconnectLoopAsync(_shutdown.Token);
+
+            // mDNS is an additional locator. Keep UDP discovery and its periodic
+            // announcements active for peers that do not publish DNS-SD records.
+            try
+            {
+                _mdnsDiscovery = new KdeConnectMdnsDiscovery(_identity.DeviceId, _deviceName, _tcpPort);
+                _mdnsDiscovery.PeerDiscovered += OnMdnsPeerDiscovered;
+                _mdnsDiscovery.Start();
+            }
+            catch (Exception exception)
+            {
+                DiscoveryDiagnosticLog.Record(
+                    $"mDNS startup failed; UDP discovery remains active: {exception.GetType().Name}: {exception.Message}");
+                _mdnsDiscovery?.Dispose();
+                _mdnsDiscovery = null;
+            }
         }
         catch (Exception exception)
         {
@@ -962,6 +979,28 @@ internal sealed class DeviceDiscoveryService : IDisposable
 
         RememberKnownPeer(identity, remoteEndpoint.Address);
         TryStartOutboundConnection(identity, remoteEndpoint.Address, identity.TcpPort.Value, "UDP discovery");
+    }
+
+    private void OnMdnsPeerDiscovered(MdnsPeer peer)
+    {
+        if (peer.ProtocolVersion != ProtocolVersion ||
+            peer.TcpPort is < MinTcpPort or > MaxTcpPort ||
+            string.Equals(peer.DeviceId, _identity.DeviceId, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        var identity = new IdentityPacket(
+            peer.DeviceId,
+            peer.DeviceName,
+            peer.DeviceType,
+            peer.ProtocolVersion,
+            TargetDeviceId: null,
+            TargetProtocolVersion: null,
+            TcpPort: peer.TcpPort);
+
+        RememberKnownPeer(identity, peer.Address);
+        TryStartOutboundConnection(identity, peer.Address, peer.TcpPort, "mDNS discovery");
     }
 
     private static bool IsLocalInterfaceAddress(IPAddress address)
@@ -2232,6 +2271,13 @@ internal sealed class DeviceDiscoveryService : IDisposable
         _shutdown.Cancel();
         _listener?.Stop();
         _udpListener?.Dispose();
+
+        if (_mdnsDiscovery is not null)
+        {
+            _mdnsDiscovery.PeerDiscovered -= OnMdnsPeerDiscovered;
+            _mdnsDiscovery.Dispose();
+            _mdnsDiscovery = null;
+        }
 
         PeerSession[] sessions;
         lock (_peersLock)

@@ -51,7 +51,7 @@ internal sealed class KdeConnectMdnsDiscovery : IDisposable
             discovery.ServiceInstanceDiscovered += OnServiceInstanceDiscovered;
             discovery.Mdns.NetworkInterfaceDiscovered += (_, _) =>
             {
-                AnnounceCurrentProfile();
+                ScheduleAdvertisementRefresh();
                 QueryServices();
             };
 

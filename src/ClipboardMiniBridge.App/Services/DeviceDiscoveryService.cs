@@ -19,9 +19,9 @@ using Org.BouncyCastle.Tls.Crypto.Impl.BC;
 namespace ClipboardMiniBridge.Services;
 
 /// <summary>
-/// Discovers KDE Connect peers using the same UDP broadcast and TCP/TLS identity
-/// exchange as the Android LAN provider. Unknown peers remain provisional until
-/// the KDE Connect pairing exchange completes and their certificate is pinned.
+/// Discovers KDE Connect peers using mDNS and UDP broadcast, then performs the
+/// standard TCP/TLS identity exchange. Unknown peers remain provisional until the
+/// KDE Connect pairing exchange completes and their certificate is pinned.
 /// </summary>
 internal sealed class DeviceDiscoveryService : IDisposable
 {

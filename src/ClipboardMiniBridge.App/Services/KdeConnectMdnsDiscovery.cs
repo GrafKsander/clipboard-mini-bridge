@@ -26,7 +26,6 @@ internal sealed class KdeConnectMdnsDiscovery : IDisposable
     private ServiceDiscovery? _serviceDiscovery;
     private ServiceProfile? _profile;
     private Timer? _refreshTimer;
-    private Task? _queryTask;
     private bool _started;
     private bool _disposed;
 
@@ -71,7 +70,7 @@ internal sealed class KdeConnectMdnsDiscovery : IDisposable
 
             _started = true;
             QueryServices();
-            _queryTask = QueryLoopAsync(_shutdown.Token);
+            _ = QueryLoopAsync(_shutdown.Token);
         }
 
         DiscoveryDiagnosticLog.Record(

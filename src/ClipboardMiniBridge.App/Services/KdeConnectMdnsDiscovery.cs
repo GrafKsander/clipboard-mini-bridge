@@ -25,7 +25,7 @@ internal sealed class KdeConnectMdnsDiscovery : IDisposable
     private readonly CancellationTokenSource _shutdown = new();
     private ServiceDiscovery? _serviceDiscovery;
     private ServiceProfile? _profile;
-    private Timer? _refreshTimer;
+    private System.Threading.Timer? _refreshTimer;
     private bool _started;
     private bool _disposed;
 
@@ -61,7 +61,7 @@ internal sealed class KdeConnectMdnsDiscovery : IDisposable
 
             NetworkChange.NetworkAddressChanged += OnNetworkAddressChanged;
             NetworkChange.NetworkAvailabilityChanged += OnNetworkAvailabilityChanged;
-            _refreshTimer = new Timer(
+            _refreshTimer = new System.Threading.Timer(
                 _ => RefreshAdvertisement(),
                 null,
                 Timeout.InfiniteTimeSpan,
